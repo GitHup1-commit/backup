@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Support\Ppk;
+
+use App\Models\PengajuanSurat;
+use App\Support\Alur;
+use App\Support\Format;
+use Illuminate\Support\Collection;
+
+/**
+ * Data menu Tracking (PPK & Super Admin): seluruh pengajuan (kecuali draf milik orang lain) beserta 10 tahap alurnya.
+ * Kunci status tabel: draft, revisi, ditolak, diproses, pembayaran, selesai.
+ */
+class DataTracking
+{
+    public static function daftar(): Collection
+    {
+        return PengajuanSurat::with('pengadaan')
+            ->where('Status_surat', '<>', Alur::DRAFT)
+            ->orderByDesc('Id_pengajuan')
+            ->get()
+            ->map(fn (PengajuanSurat $p) => [
+                'id' => $p->Id_pengajuan,
+                'no_surat' => $p->No_surat,
+                'tgl_surat' => Format::tanggal($p->Tanggal_surat),
+                'judul' => $p->Judul_surat,
+                'status' => self::status($p),
+                'tahap' => Alur::tahapAktif($p),
+                'tgl_kirim' => Format::tanggal($p->Tanggal_surat),
+                'bulan' => Format::carbon($p->Tanggal_surat)?->format('Y-m'),
+                'unit' => $p->Asal_surat,
+            ]);
+    }
+
+    public static function status(PengajuanSurat $p): string
+    {
+        $ringkas = Alur::statusRingkas($p->Status_surat);
+
+        if ($ringkas === 'diproses' && in_array(Alur::tahapAktif($p), [9, 10], true)) {
+            return 'pembayaran';
+        }
+
+        return $ringkas;
+    }
+
+    public static function cari(int $id): ?array
+    {
+        $p = PengajuanSurat::with(['pengadaan', 'pemohon'])->find($id);
+
+        if (! $p) {
+            return null;
+        }
+
+        return [
+            'id' => $p->Id_pengajuan,
+            'status' => self::status($p),
+            'nomor_surat' => $p->No_surat,
+            'unit_pengaju' => $p->Asal_surat ?? '-',
+            'judul' => $p->Judul_surat,
+            'tujuan' => $p->Tujuan_pengadaan,
+            'total_anggaran' => Format::rupiah($p->Nominal_pengadaan) . ',00',
+            'alur' => Alur::alur($p),
+            'model' => $p,
+        ];
+    }
+}

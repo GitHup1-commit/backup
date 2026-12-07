@@ -1,0 +1,388 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\LogAktivitas;
+use App\Models\Notifikasi;
+use App\Models\Pengadaan;
+use App\Models\PengajuanSurat;
+use App\Models\RiwayatApproval;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Pusat aturan alur SIMPATIK-PBJ: daftar status, perpindahan tahap, notifikasi, dan log aktivitas.
+ *
+ * Alur pengajuan (pengajuan_surat.Status_surat):
+ *   Draft -> Menunggu Persetujuan Awal (Wadir 2 & PPK paralel) -> Disetujui Wadir 2 & PPK (Perencanaan menetapkan/split MAK)
+ *   -> Menunggu Memo (Wadir 2 & PPK menerbitkan memo) -> Diproses PPBJ -> Selesai
+ *   Cabang: Revisi / Ditolak (kembali ke pemohon), Dibatalkan (force cancel Super Admin).
+ *
+ * Alur paket (pengadaan.Status_pengadaan):
+ *   Draft PPBJ -> Review PP -> Review PPK -> Menunggu Kontrak -> Menunggu Pengiriman -> Barang Diterima
+ *   -> Persetujuan Pembayaran (Wadir 2 & PPK paralel) -> Siap Perintah Bayar -> Proses Pembayaran -> Selesai
+ *   Cabang: Revisi (dikembalikan PPK), Dibatalkan.
+ */
+class Alur
+{
+    // ----- Status pengajuan -----
+    public const DRAFT = 'Draft';
+    public const MENUNGGU = 'Menunggu Persetujuan Awal';
+    public const REVISI = 'Revisi';
+    public const DITOLAK = 'Ditolak';
+    public const DISETUJUI_AWAL = 'Disetujui Wadir 2 & PPK';
+    public const MENUNGGU_MEMO = 'Menunggu Memo';
+    public const DIPROSES_PPBJ = 'Diproses PPBJ';
+    public const SELESAI = 'Selesai';
+    public const DIBATALKAN = 'Dibatalkan';
+
+    // ----- Status paket pengadaan -----
+    public const P_DRAFT = 'Draft PPBJ';
+    public const P_REVIEW_PP = 'Review PP';
+    public const P_REVIEW_PPK = 'Review PPK';
+    public const P_REVISI = 'Revisi';
+    public const P_KONTRAK = 'Menunggu Kontrak';
+    public const P_PENGIRIMAN = 'Menunggu Pengiriman';
+    public const P_DITERIMA = 'Barang Diterima';
+    public const P_PERSETUJUAN_BAYAR = 'Persetujuan Pembayaran';
+    public const P_SIAP_PERINTAH = 'Siap Perintah Bayar';
+    public const P_PEMBAYARAN = 'Proses Pembayaran';
+    public const P_SELESAI = 'Selesai';
+    public const P_DIBATALKAN = 'Dibatalkan';
+
+    /** Urutan status paket (untuk menghitung kemajuan) */
+    public const URUTAN_PAKET = [
+        self::P_DRAFT => 1, self::P_REVISI => 1, self::P_REVIEW_PP => 2, self::P_REVIEW_PPK => 3,
+        self::P_KONTRAK => 4, self::P_PENGIRIMAN => 5, self::P_DITERIMA => 6, self::P_PERSETUJUAN_BAYAR => 7,
+        self::P_SIAP_PERINTAH => 8, self::P_PEMBAYARAN => 9, self::P_SELESAI => 10,
+    ];
+
+    /** Pengajuan yang masih "aktif" di alur (belum selesai / dibatalkan / ditolak) */
+    public const PENGAJUAN_AKTIF = [self::MENUNGGU, self::DISETUJUI_AWAL, self::MENUNGGU_MEMO, self::DIPROSES_PPBJ];
+
+    /** Batas nilai pengadaan langsung yang wajib direviu PP sebelum PPK (Perpres 16/2018 jo. 12/2021) */
+    public const BATAS_PENGADAAN_LANGSUNG = 200000000;
+
+    // =====================================================================
+    // Notifikasi & log
+    // =====================================================================
+
+    /** Kirim notifikasi ke satu atau beberapa pengguna */
+    public static function notifikasi(iterable|int|null $penerima, string $judul, string $pesan, array $opsi = []): void
+    {
+        $daftar = collect(is_iterable($penerima) ? $penerima : [$penerima])
+            ->map(fn ($u) => $u instanceof User ? $u->Id_user : $u)
+            ->filter()
+            ->unique();
+
+        foreach ($daftar as $idUser) {
+            Notifikasi::create([
+                'Id_user' => $idUser,
+                'Id_pengajuan' => $opsi['pengajuan'] ?? null,
+                'Id_pengadaan' => $opsi['pengadaan'] ?? null,
+                'Kategori' => $opsi['kategori'] ?? 'Approval',
+                'Judul' => $judul,
+                'Pesan' => $pesan,
+                'Icon' => $opsi['icon'] ?? 'approval',
+                'Tautan' => is_callable($opsi['tautan'] ?? null) ? ($opsi['tautan'])($idUser) : ($opsi['tautan'] ?? null),
+            ]);
+        }
+    }
+
+    /** Kirim notifikasi ke semua pengguna aktif dengan role tertentu */
+    public static function notifikasiRole(string $namaRole, string $judul, string $pesan, array $opsi = []): void
+    {
+        self::notifikasi(self::penggunaRole($namaRole)->pluck('Id_user'), $judul, $pesan, $opsi);
+    }
+
+    /** Pengguna aktif pada satu role */
+    public static function penggunaRole(string $namaRole): Collection
+    {
+        $idRole = Role::where('Nama_role', $namaRole)->value('Id_role');
+
+        if (! $idRole) {
+            return collect();
+        }
+
+        return User::where('Id_role', $idRole)
+            ->where('Status_user', 'Aktif')
+            ->orderBy('Nama_lengkap')
+            ->get();
+    }
+
+    /** Catat aktivitas ke log audit */
+    public static function log(string $modul, string $aksi, ?string $keterangan = null, ?int $idPengajuan = null, ?int $idPengadaan = null): void
+    {
+        LogAktivitas::create([
+            'Id_user' => Auth::id(),
+            'Id_pengajuan' => $idPengajuan,
+            'Id_pengadaan' => $idPengadaan,
+            'Modul' => $modul,
+            'Aksi' => $aksi,
+            'Keterangan' => $keterangan,
+            'Ip_address' => request()?->ip(),
+            'Waktu' => now(),
+        ]);
+    }
+
+    /** Simpan satu baris riwayat approval */
+    public static function catatApproval(array $data): RiwayatApproval
+    {
+        return RiwayatApproval::create($data + [
+            'Id_user_approver' => Auth::id(),
+            'Id_user_uploader' => Auth::id(),
+            'Tanggal_approval' => now()->toDateString(),
+        ]);
+    }
+
+    // =====================================================================
+    // Approval
+    // =====================================================================
+
+    /** Approval terakhir pada versi pengajuan aktif untuk satu tahapan */
+    public static function approvalPengajuan(PengajuanSurat $pengajuan, string $tahapan): ?RiwayatApproval
+    {
+        return RiwayatApproval::with('approver')
+            ->where('Id_pengajuan', $pengajuan->Id_pengajuan)
+            ->where('Versi_pengajuan', (int) ($pengajuan->Versi_pengajuan ?? 1))
+            ->where('Tahapan_approval', $tahapan)
+            ->orderByDesc('Id_approval')
+            ->first();
+    }
+
+    /** Approval terakhir pada versi paket aktif untuk satu tahapan (opsional dibatasi termin melalui Versi_pengajuan) */
+    public static function approvalPengadaan(Pengadaan $pengadaan, string $tahapan, ?int $termin = null, bool $semuaVersi = false): ?RiwayatApproval
+    {
+        return RiwayatApproval::with('approver')
+            ->where('Id_pengadaan', $pengadaan->Id_pengadaan)
+            ->when(! $semuaVersi, fn ($q) => $q->where('Versi_pengadaan', (int) ($pengadaan->Versi_pengadaan ?? 1)))
+            ->where('Tahapan_approval', $tahapan)
+            ->when($termin !== null, fn ($q) => $q->where('Versi_pengajuan', $termin))
+            ->orderByDesc('Id_approval')
+            ->first();
+    }
+
+    /** Status kartu persetujuan (menunggu | disetujui | ditolak | revisi) dari baris approval */
+    public static function statusKartu(?RiwayatApproval $approval): string
+    {
+        return match ($approval?->Status_approval) {
+            'Disetujui' => 'disetujui',
+            'Ditolak' => 'ditolak',
+            'Revisi' => 'revisi',
+            default => 'menunggu',
+        };
+    }
+
+    /** Data kartu persetujuan untuk komponen x-unit.kartu-persetujuan */
+    public static function kartu(string $judul, string $subjudul, ?RiwayatApproval $approval, string $bawaanPj = '-'): array
+    {
+        return [
+            'judul' => $judul,
+            'subjudul' => $subjudul,
+            'status' => self::statusKartu($approval),
+            'penanggung_jawab' => $approval?->approver?->Nama_lengkap ?? $bawaanPj,
+            'waktu' => $approval ? Format::tanggal($approval->Tanggal_approval, 'd F Y') : 'Belum diputuskan',
+        ];
+    }
+
+    // =====================================================================
+    // Perpindahan status otomatis
+    // =====================================================================
+
+    /** Termin yang sedang diproses: termin lunas + 1 (dibatasi jumlah termin) */
+    public static function terminAktif(Pengadaan $pengadaan): int
+    {
+        $lunas = $pengadaan->pembayaran()->where('Status_bayar', 'Lunas')->count();
+
+        return min(max(1, (int) ($pengadaan->Jumlah_termin ?: 1)), $lunas + 1);
+    }
+
+    /** Tandai pengajuan selesai jika seluruh alokasi sudah berpaket dan seluruh paket selesai */
+    public static function periksaPengajuanSelesai(PengajuanSurat $pengajuan): void
+    {
+        $paket = $pengajuan->pengadaan()->where('Status_pengadaan', '<>', self::P_DIBATALKAN)->get();
+
+        if ($paket->isEmpty() || $paket->contains(fn ($p) => $p->Status_pengadaan !== self::P_SELESAI)) {
+            return;
+        }
+
+        $alokasiTanpaPaket = $pengajuan->alokasiMak()
+            ->whereDoesntHave('pengadaan', fn ($q) => $q->where('Status_pengadaan', '<>', self::P_DIBATALKAN))
+            ->exists();
+
+        if ($alokasiTanpaPaket) {
+            return;
+        }
+
+        $pengajuan->update(['Status_surat' => self::SELESAI]);
+
+        self::notifikasi($pengajuan->Id_user_pemohon, 'Pengadaan Selesai', "Seluruh proses pengadaan untuk permohonan {$pengajuan->No_surat} telah selesai.", [
+            'pengajuan' => $pengajuan->Id_pengajuan,
+            'kategori' => 'Approval',
+            'tautan' => route('unit.permohonan.show', $pengajuan->Id_pengajuan),
+        ]);
+    }
+
+    // =====================================================================
+    // Tracking 10 tahap
+    // =====================================================================
+
+    /** Nomor tahap aktif 1-10 (11 = semua selesai) untuk satu pengajuan */
+    public static function tahapAktif(PengajuanSurat $pengajuan): int
+    {
+        return match ($pengajuan->Status_surat) {
+            self::DRAFT => 1,
+            self::MENUNGGU, self::REVISI, self::DITOLAK => 2,
+            self::DISETUJUI_AWAL => 3,
+            self::MENUNGGU_MEMO => 4,
+            self::SELESAI => 11,
+            self::DIPROSES_PPBJ, self::DIBATALKAN => self::tahapDariPaket($pengajuan),
+            default => 1,
+        };
+    }
+
+    /** Tahap dari paket paling lambat (5-11) */
+    public static function tahapDariPaket(PengajuanSurat $pengajuan): int
+    {
+        $paket = $pengajuan->pengadaan->where('Status_pengadaan', '<>', self::P_DIBATALKAN);
+
+        if ($paket->isEmpty()) {
+            return 5;
+        }
+
+        return $paket->map(fn (Pengadaan $p) => self::tahapPaket($p))->min();
+    }
+
+    /** Tahap tracking untuk satu paket */
+    public static function tahapPaket(Pengadaan $p): int
+    {
+        return match ($p->Status_pengadaan) {
+            self::P_DRAFT, self::P_REVISI => 5,
+            self::P_REVIEW_PP, self::P_REVIEW_PPK => 6,
+            self::P_KONTRAK => 7,
+            self::P_PENGIRIMAN => 8,
+            self::P_DITERIMA, self::P_PERSETUJUAN_BAYAR, self::P_SIAP_PERINTAH => 9,
+            self::P_PEMBAYARAN => 10,
+            self::P_SELESAI => 11,
+            default => 5,
+        };
+    }
+
+    /** Paket yang mewakili pengajuan pada tahap 5-10 (paket paling lambat; bila tidak ada, null) */
+    public static function paketUtama(PengajuanSurat $pengajuan): ?Pengadaan
+    {
+        return $pengajuan->pengadaan
+            ->where('Status_pengadaan', '<>', self::P_DIBATALKAN)
+            ->sortBy(fn (Pengadaan $p) => self::tahapPaket($p) * 100000 + $p->Id_pengadaan)
+            ->first()
+            ?? $pengajuan->pengadaan->sortBy('Id_pengadaan')->first();
+    }
+
+    /** Waktu log terakhir untuk satu aksi pada pengajuan (dipakai teks "Selesai pada ...") */
+    public static function waktuLog(PengajuanSurat $pengajuan, array $aksi): ?string
+    {
+        $waktu = LogAktivitas::query()
+            ->where(function ($q) use ($pengajuan) {
+                $q->where('Id_pengajuan', $pengajuan->Id_pengajuan)
+                    ->orWhereIn('Id_pengadaan', $pengajuan->pengadaan->pluck('Id_pengadaan'));
+            })
+            ->whereIn('Aksi', $aksi)
+            ->max('Waktu');
+
+        return $waktu ? Format::tanggal($waktu, 'd M Y - H:i') . ' WIB' : null;
+    }
+
+    /**
+     * Sepuluh tahap "Alur Perjalanan Pengadaan" untuk satu pengajuan.
+     * Kunci tiap tahap: nomor, judul, pelaku, peran, state (selesai | aktif | menunggu), teks.
+     */
+    public static function alur(PengajuanSurat $pengajuan): array
+    {
+        $pengajuan->loadMissing(['pemohon', 'pengadaan.penugasanPPK.petugas']);
+        $aktif = self::tahapAktif($pengajuan);
+        $paket = self::paketUtama($pengajuan);
+
+        $wadir = self::approvalPengajuan($pengajuan, 'Wadir 2');
+        $perencanaan = self::approvalPengajuan($pengajuan, 'Perencanaan');
+
+        // [judul, pelaku, aksi log penanda selesai, teks saat berjalan]
+        $tahap = [
+            1 => ['Permohonan Diajukan', ($pengajuan->pemohon?->Nama_lengkap ?? '-') . ' / Unit Pengusul', ['Kirim Permohonan'], 'Permohonan masih berupa draf.'],
+            2 => ['Persetujuan Wadir 2 dan PPK', ($wadir?->approver?->Nama_lengkap ?? 'Wadir 2') . ' / Wadir 2 & PPK', ['Persetujuan Awal Lengkap'], match ($pengajuan->Status_surat) {
+                self::REVISI => 'Permohonan dikembalikan untuk revisi.',
+                self::DITOLAK => 'Permohonan ditolak.',
+                default => 'Menunggu persetujuan Wadir 2 dan PPK.',
+            }],
+            3 => ['Perencanaan/MAK', ($perencanaan?->approver?->Nama_lengkap ?? 'Tim') . ' / Perencanaan', ['Penetapan MAK'], 'Perencanaan sedang menetapkan MAK.'],
+            4 => ['Memo Wadir 2 dan PPK', 'Wadir 2 & PPK', ['Memo Lengkap'], 'Menunggu memo Wadir 2 dan PPK sebelum diteruskan ke PPBJ.'],
+            5 => ['PPBJ', 'PPBJ / Pokja', ['Kirim Review'], 'PPBJ menyusun paket, metode, dan dokumen pengadaan.'],
+            6 => ['Review PP/PPK', 'Routing dan penugasan PPK (>Rp200 juta)', ['Review PPK Disetujui'], 'Dokumen pengadaan sedang direviu PP/PPK.'],
+            7 => ['Proses Pengadaan dan Kontrak/SPK', $paket?->Vendor ?: 'Vendor', ['Unggah Kontrak'], 'Menunggu kontrak/SPK diunggah PPBJ.'],
+            8 => ['Pengiriman dan Penerimaan Barang', 'Perlengkapan', ['Penerimaan Barang'], $paket?->Target_pengiriman ? 'Target pengiriman ' . Format::tanggal($paket->Target_pengiriman) . '.' : 'Menunggu barang diterima.'],
+            9 => ['Dokumen, Persetujuan, dan Proses Pembayaran', 'PPBJ, Wadir 2 & PPK', ['Terbitkan Perintah Bayar'], 'Dokumen pembayaran sedang diproses.'],
+            10 => ['Pembayaran Selesai', 'Keuangan', ['Realisasi Pembayaran'], 'Menunggu realisasi pembayaran oleh Keuangan.'],
+        ];
+
+        $hasil = [];
+
+        foreach ($tahap as $nomor => [$judul, $pelaku, $aksiLog, $teksAktif]) {
+            $state = $nomor < $aktif ? 'selesai' : ($nomor === $aktif ? 'aktif' : 'menunggu');
+
+            if ($pengajuan->Status_surat === self::DIBATALKAN && $nomor >= $aktif) {
+                $state = $nomor === $aktif ? 'aktif' : 'menunggu';
+                $teksAktif = 'Pengadaan dibatalkan oleh Super Admin.';
+            }
+
+            $teks = match ($state) {
+                'selesai' => ($nomor === 1 ? 'Diajukan pada ' : 'Selesai pada ') . (self::waktuLog($pengajuan, $aksiLog) ?? Format::tanggal($pengajuan->Tanggal_surat)),
+                'aktif' => $teksAktif,
+                default => 'Yang akan datang',
+            };
+
+            $hasil[] = [
+                'nomor' => $nomor,
+                'judul' => $judul,
+                'pelaku' => $pelaku,
+                'peran' => $pelaku,
+                'state' => $state,
+                'teks' => $teks,
+            ];
+        }
+
+        return $hasil;
+    }
+
+    /** Status ringkas pengajuan untuk tabel (draft | menunggu | diproses | selesai | revisi | ditolak | dibatalkan) */
+    public static function statusRingkas(?string $statusSurat): string
+    {
+        return match ($statusSurat) {
+            self::DRAFT => 'draft',
+            self::MENUNGGU => 'menunggu',
+            self::REVISI => 'revisi',
+            self::DITOLAK => 'ditolak',
+            self::SELESAI => 'selesai',
+            self::DIBATALKAN => 'ditolak',
+            default => 'diproses',
+        };
+    }
+
+    /** Nomor berikutnya untuk dokumen berpola, contoh PP/PBJ/2026/0007 */
+    public static function nomor(string $awalan, int $id): string
+    {
+        return sprintf('%s/%s/%04d', $awalan, now()->format('Y'), $id);
+    }
+
+    /** Jalankan dalam transaksi dan kunci baris paket */
+    public static function kunciPaket(int $id): Pengadaan
+    {
+        return Pengadaan::where('Id_pengadaan', $id)->lockForUpdate()->firstOrFail();
+    }
+
+    public static function transaksi(callable $fn): mixed
+    {
+        return DB::transaction($fn);
+    }
+}
