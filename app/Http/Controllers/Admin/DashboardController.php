@@ -24,6 +24,15 @@ class DashboardController extends Controller
 
     public function index(Request $request)
     {
+        // Kelompok status untuk kartu ringkasan (tidak saling tumpang tindih) dan filter tabel
+        $kelompok = [
+            'aktif' => Alur::PENGAJUAN_AKTIF,
+            'selesai' => [Alur::SELESAI],
+            'ditutup' => [Alur::DITOLAK, Alur::DIBATALKAN],
+        ];
+        $jumlahKelompok = collect($kelompok)->map(fn ($st) => DB::table('pengajuan_surat')->whereIn('Status_surat', $st)->count());
+        $dipilih = \App\Support\FilterStatus::dipilih($request, array_keys($kelompok));
+
         // 1. Hitung jumlah pengajuan surat.
         $jumlahPengajuan = DB::table('pengajuan_surat')->count();
 
@@ -76,6 +85,8 @@ class DashboardController extends Controller
                 'ps.Tanggal_surat',
                 'u.Asal_unit',
             ])
+            // Kartu "Menunggu Tindak Lanjut" diklik: hanya pengajuan yang masih aktif
+            ->when($dipilih !== [], fn ($q) => $q->whereIn('ps.Status_surat', collect($dipilih)->flatMap(fn ($k) => $kelompok[$k])->all()))
             ->orderByDesc('ps.Tanggal_surat')
             ->orderByDesc('ps.Id_pengajuan')
             ->get()
@@ -107,22 +118,10 @@ class DashboardController extends Controller
             'filter' => 'status',
 
             'kartu' => [
-                [
-                    'jumlah' => $jumlahPengajuan,
-                    'label' => 'Pengajuan Surat',
-                ],
-                [
-                    'jumlah' => $jumlahPengadaan,
-                    'label' => 'Paket Pengadaan',
-                ],
-                [
-                    'jumlah' => $menungguTindakLanjut,
-                    'label' => 'Menunggu Tindak Lanjut',
-                ],
-                [
-                    'jumlah' => $totalData,
-                    'label' => 'Total Data Terkelola',
-                ],
+                ['jumlah' => $jumlahPengajuan, 'status' => '', 'label' => 'Total Pengajuan', 'tetap' => true],
+                ['jumlah' => $jumlahKelompok['aktif'], 'status' => 'aktif', 'label' => 'Masih Diproses', 'tetap' => true],
+                ['jumlah' => $jumlahKelompok['selesai'], 'status' => 'selesai', 'label' => 'Selesai', 'tetap' => true],
+                ['jumlah' => $jumlahKelompok['ditutup'], 'status' => 'ditutup', 'label' => 'Ditolak / Dibatalkan', 'tetap' => true],
             ],
 
             'kolom' => [
@@ -167,7 +166,7 @@ class DashboardController extends Controller
     
 public function show(int $id)
     {
-        $pengajuan = DataTracking::cari($id);
+        $pengajuan = DataTracking::cari($id, request("paket"));
         abort_if($pengajuan === null, 404);
 
         return view('ppk.tracking.show', [

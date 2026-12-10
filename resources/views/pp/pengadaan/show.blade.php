@@ -23,6 +23,8 @@
 @endphp
 
 <!-- ===================== BARIS UTAMA: PARAMETER & LAMPIRAN (kiri) + IDENTITAS & AKSI (kanan) ===================== -->
+<x-posisi-proses class="mb-4" :posisi="$pengadaan['posisi'] ?? null" :routing="$pengadaan['routing'] ?? null" />
+
 <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_432px]">
 
     <!-- ---------- KOLOM KIRI ---------- -->

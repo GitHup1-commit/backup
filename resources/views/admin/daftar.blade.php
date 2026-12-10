@@ -29,31 +29,7 @@
     <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
 
         @foreach ($summaryCards as $kartu)
-            <div class="relative grid h-[80px] items-center overflow-hidden rounded-xl border border-gray-100 bg-white px-[15px] shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-
-                <div>
-                    <p class="text-[28px] font-bold leading-8">
-                        {{ $kartu['jumlah'] }}
-                    </p>
-
-                    <p class="mt-1 text-[12px] font-semibold leading-4 text-gray-700">
-                        {{ $kartu['label'] }}
-                    </p>
-                </div>
-
-                <svg
-                    class="pointer-events-none absolute bottom-0 right-0 h-[44px] w-[118px]"
-                    viewBox="0 0 118 44"
-                    fill="none"
-                    aria-hidden="true"
-                >
-                    <path
-                        d="M0 44 C40 42 72 35 118 0 L118 44 Z"
-                        fill="#57818d"
-                    />
-                </svg>
-
-            </div>
+        <x-kartu-statistik :jumlah="$kartu['jumlah']" :label="$kartu['label']" :status="$kartu['status'] ?? null" :url="$kartu['url'] ?? null" />
         @endforeach
 
     </section>

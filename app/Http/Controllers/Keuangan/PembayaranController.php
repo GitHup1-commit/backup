@@ -32,19 +32,26 @@ class PembayaranController extends Controller
         $data = $request->validate([
             'tanggal_pembayaran' => ['required', 'date', 'before_or_equal:today'],
             'jumlah_dibayar' => ['required', 'string', 'max:50'],
+            // Nilai bruto (sebelum potongan pajak) dan netto (yang ditransfer ke penyedia)
+            'nilai_bruto' => ['required', 'string', 'max:50'],
+            'nilai_netto' => ['required', 'string', 'max:50'],
             'catatan' => ['nullable', 'string', 'max:2000'],
-            'bukti_transfer' => ['required', 'file', 'mimes:pdf,jpg,jpeg', 'max:5120'],
+            'bukti_transfer' => ['required', 'array', 'max:10'],
+            'bukti_transfer.*' => ['file', 'mimes:pdf,jpg,jpeg', 'max:5120'],
             'pernyataan_dana' => ['accepted'],
         ], [
             'bukti_transfer.required' => 'Bukti transfer wajib diunggah.',
+            'nilai_bruto.required' => 'Nilai bruto wajib diisi.',
+            'nilai_netto.required' => 'Nilai netto wajib diisi.',
             'pernyataan_dana.accepted' => 'Pernyataan dana wajib dicentang.',
         ]);
 
         $jumlah = Format::angka($data['jumlah_dibayar']);
-        $path = \App\Support\Unggah::simpan($request->file('bukti_transfer'), 'dokumen/pembayaran');
+        $daftarPath = \App\Support\Unggah::simpanSemua($request, 'bukti_transfer', 'dokumen/pembayaran');
+        $path = $daftarPath[0] ?? null;
 
         try {
-            $hasil = DB::transaction(function () use ($id, $data, $jumlah, $path) {
+            $hasil = DB::transaction(function () use ($id, $data, $jumlah, $path, $daftarPath) {
                 $bayar = Pembayaran::where('Id_pembayaran', $id)->lockForUpdate()->firstOrFail();
                 $p = Alur::kunciPaket($bayar->Id_pengadaan);
 
@@ -56,25 +63,33 @@ class PembayaranController extends Controller
                     throw ValidationException::withMessages(['jumlah_dibayar' => 'Jumlah dibayar harus lebih dari nol dan tidak melebihi nilai perintah bayar.']);
                 }
 
+                $bruto = (int) Format::angka($data['nilai_bruto']);
+                $netto = (int) Format::angka($data['nilai_netto']);
+                if ($bruto <= 0 || $netto <= 0 || $netto > $bruto) {
+                    throw ValidationException::withMessages(['nilai_netto' => 'Nilai bruto dan netto harus lebih dari nol, dan netto tidak boleh melebihi bruto.']);
+                }
+
                 $bayar->update([
                     'Status_bayar' => 'Lunas',
                     'Tanggal_bayar' => $data['tanggal_pembayaran'],
                     'Id_user_keuangan' => Auth::id(),
-                    'Bruto' => (string) $jumlah,
-                    'Neto' => (string) $jumlah,
+                    'Bruto' => (string) $bruto,
+                    'Neto' => (string) $netto,
                     'Catatan_bayar' => $data['catatan'] ?? null,
                     'Nomor_referensi' => sprintf('TRF-%s-%04d', now()->format('Ymd'), $bayar->Id_pembayaran),
                     'Selesai_pada' => now(),
                 ]);
 
-                DokumenFile::create([
-                    'Id_pengadaan' => $p->Id_pengadaan,
-                    'Id_pengajuan' => $p->Id_pengajuan,
-                    'Id_pembayaran' => $bayar->Id_pembayaran,
-                    'Tanggal_dokumen' => now()->toDateString(),
-                    'File_path' => $path,
-                    'Kategori_dokumen' => 'Bukti Transfer',
-                ]);
+                foreach ($daftarPath as $pathBukti) {
+                    DokumenFile::create([
+                        'Id_pengadaan' => $p->Id_pengadaan,
+                        'Id_pengajuan' => $p->Id_pengajuan,
+                        'Id_pembayaran' => $bayar->Id_pembayaran,
+                        'Tanggal_dokumen' => now()->toDateString(),
+                        'File_path' => $pathBukti,
+                        'Kategori_dokumen' => 'Bukti Transfer',
+                    ]);
+                }
 
                 Reminder::where('Id_pengadaan', $p->Id_pengadaan)->where('Termin_ke', $bayar->Termin_ke)->update(['Status_reminder' => 'Selesai']);
 
@@ -100,7 +115,7 @@ class PembayaranController extends Controller
                 return $bayar;
             });
         } catch (\Throwable $e) {
-            Storage::disk('public')->delete($path);
+            Storage::disk('public')->delete($daftarPath);
             throw $e;
         }
 

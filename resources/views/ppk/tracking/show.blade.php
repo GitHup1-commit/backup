@@ -49,7 +49,7 @@
         {{-- Force cancel (FR-07): hanya Super Admin, selama pengadaan belum selesai/dibatalkan --}}
         @if (($layoutRole ?? 'ppk') === 'admin' && ($bisaBatalkan ?? false))
             <form method="POST" action="{{ route('admin.pengajuan.batalkan', $pengajuan['id']) }}" class="mt-6 rounded-xl border border-[#f5c2c2] bg-[#fef2f2] p-4"
-                  onsubmit="return confirm('Batalkan seluruh proses pengadaan untuk permohonan ini? Tindakan ini tidak dapat dibatalkan.');">
+                  data-konfirmasi="Batalkan seluruh proses pengadaan untuk permohonan ini? Tindakan ini tidak dapat dibatalkan.">
                 @csrf
                 <label for="alasan" class="block text-[13px] font-bold text-[#d92d2d]">Batalkan Pengadaan (Force Cancel)</label>
                 <p class="mt-1 text-[12px] text-gray-600">Pemohon, PPBJ, serta PP/PPK yang ditugaskan akan menerima notifikasi pembatalan.</p>
@@ -65,6 +65,12 @@
     <!-- ---------- KOLOM KANAN: Alur Perjalanan Pengadaan (timeline vertikal 10 tahap) ---------- -->
     <section class="rounded-2xl border border-gray-100 bg-white px-6 pb-6 pt-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
         <h2 class="text-center text-[17px] font-bold leading-6">Alur Perjalanan Pengadaan</h2>
+        @if (! empty($pengajuan['paket_label']))
+            <p class="mt-1 text-center text-[12px] text-gray-500">Paket: <span class="font-semibold text-tosca-900">{{ $pengajuan['paket_label'] }}</span></p>
+        @endif
+        <div class="mt-4">
+            <x-pilih-paket-tracking :pilihan="$pengajuan['pilihan_paket'] ?? []" :paket-aktif="$pengajuan['paket_dipilih'] ?? null" />
+        </div>
 
         <ol class="mt-6">
             <!-- MULAI LOOP: Tahap alur pengadaan dari database (satu iterasi = satu tahap; urutan tetap 1 sampai 10) -->
@@ -105,7 +111,7 @@
                     @endphp
                     
                     <{{ $bisaDibuka ? 'a' : 'div' }}
-                        @if ($bisaDibuka) href="{{ route($rutePerTahap ?? 'ppk.tracking.tahap', [$pengajuan['id'], $tahap['nomor']]) }}" @endif
+                        @if ($bisaDibuka) href="{{ route($rutePerTahap ?? 'ppk.tracking.tahap', array_filter([$pengajuan['id'], $tahap['nomor'], 'paket' => $pengajuan['paket_dipilih'] ?? null])) }}" @endif
                         class="block min-w-0 flex-1 px-2 py-[6px] {{ $loop->even ? 'bg-[#f5f7f8]' : '' }} {{ $bisaDibuka ? 'cursor-pointer transition hover:bg-[#eef5f6]' : '' }}">
                         <p class="flex flex-wrap items-baseline gap-x-2 leading-5">
                             <span class="text-[13.5px] font-bold {{ $aktif ? 'text-[#2f80ed]' : 'text-gray-900' }}">{{ $tahap['nomor'] }}. {{ $tahap['judul'] }}</span>

@@ -18,8 +18,9 @@
 @php
     /* Peta status => [label di tabel, kelas warna pil]. Hanya dua status: TINJAU (kuning) dan SELESAI (hijau) */
     $pilStatus = [
-        'tinjau'  => ['TINJAU', 'bg-[#fef3c7] text-[#f0a30a]'],
-        'selesai' => ['SELESAI', 'bg-[#d9f5e5] text-[#1fa35c]'],
+        'tinjau'     => ['PERLU MEMO', 'bg-[#fef3c7] text-[#f0a30a]'],
+        'menunggu'   => ['MENUNGGU', 'bg-[#dff1fd] text-[#1c8fd6]'],
+        'diteruskan' => ['DITERUSKAN', 'bg-[#d9f5e5] text-[#1fa35c]'],
     ];
 @endphp
 
@@ -29,16 +30,7 @@
 <!-- ===================== GRID KARTU RINGKASAN (4 kolom, masing-masing berisi angka besar + label) ===================== -->
 <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
     @foreach ($ringkasan as $kartu)
-        <!-- Satu kartu statistik: angka di kiri, label di tengah-kanan, hiasan gelombang di pojok kanan bawah -->
-        <div class="relative grid h-[104px] grid-cols-[132px_1fr] overflow-hidden rounded-xl border border-gray-100 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-            <p class="flex items-center pl-[30px] text-[56px] font-bold leading-none">{{ $kartu['jumlah'] }}</p>
-            <p class="mt-[21px] whitespace-pre-line text-[18px] font-medium leading-[22px] text-gray-600">{{ $kartu['label'] }}</p>
-
-            <!-- Hiasan gelombang tosca di pojok kanan bawah kartu (murni dekorasi) -->
-            <svg class="pointer-events-none absolute bottom-0 right-0 h-[48px] w-[118px]" viewBox="0 0 118 48" fill="none" aria-hidden="true">
-                <path d="M0 48 C40 46 72 38 118 0 L118 48 Z" fill="#57818d"/>
-            </svg>
-        </div>
+        <x-kartu-statistik :jumlah="$kartu['jumlah']" :label="$kartu['label']" :status="$kartu['status'] ?? null" :url="$kartu['url'] ?? null" />
     @endforeach
 </section>
 

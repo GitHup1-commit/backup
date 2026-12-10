@@ -33,16 +33,7 @@
 <!-- ===================== GRID KARTU RINGKASAN (4 kolom, masing-masing berisi angka besar + label) ===================== -->
 <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
     @foreach ($ringkasan as $kartu)
-        <!-- Satu kartu statistik: angka di kiri, label di tengah-kanan, hiasan gelombang di pojok kanan bawah -->
-        <div class="relative grid h-[104px] grid-cols-[132px_1fr] overflow-hidden rounded-xl border border-gray-100 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-            <p class="flex items-center pl-[30px] text-[56px] font-bold leading-none">{{ $kartu['jumlah'] }}</p>
-            <p class="mt-[21px] whitespace-pre-line text-[18px] font-medium leading-[22px] text-gray-600">{{ $kartu['label'] }}</p>
-
-            <!-- Hiasan gelombang tosca di pojok kanan bawah kartu (murni dekorasi) -->
-            <svg class="pointer-events-none absolute bottom-0 right-0 h-[48px] w-[118px]" viewBox="0 0 118 48" fill="none" aria-hidden="true">
-                <path d="M0 48 C40 46 72 38 118 0 L118 48 Z" fill="#57818d"/>
-            </svg>
-        </div>
+        <x-kartu-statistik :jumlah="$kartu['jumlah']" :label="$kartu['label']" :status="$kartu['status'] ?? null" :url="$kartu['url'] ?? null" />
     @endforeach
 </section>
 
@@ -148,6 +139,11 @@
                         <!-- Kolom 4: pil status; warna dan teks ditentukan oleh peta pilStatus -->
                         <td>
                             <span class="inline-flex h-[25px] w-[104px] items-center justify-center rounded-md text-[12px] font-bold {{ $kelasPil }}">{{ $labelPil }}</span>
+                        
+                            @if (! empty($baris['mak']))
+                                @php $warnaMak = ['selesai' => 'text-[#15965b] bg-[#15965b]', 'proses' => 'text-[#b26b00] bg-[#e9a000]', 'belum' => 'text-gray-500 bg-gray-400'][$baris['mak']['keadaan']]; @endphp
+                                <p class="mt-1 flex items-center gap-1 text-[11px] font-semibold {{ explode(' ', $warnaMak)[0] }}"><span class="h-1.5 w-1.5 rounded-full {{ explode(' ', $warnaMak)[1] }}"></span>{{ $baris['mak']['label'] }}</p>
+                            @endif
                         </td>
 
                         <!-- Kolom 5: tanggal pengajuan -->

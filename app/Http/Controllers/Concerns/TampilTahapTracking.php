@@ -18,14 +18,14 @@ trait TampilTahapTracking
 {
     protected function tampilTahap(int $id, int $nomor, string $layoutRole, string $urlKembali, string $menuAktif)
     {
-        $pengajuan = DataTracking::cari($id);
+        $pengajuan = DataTracking::cari($id, request("paket"));
         abort_if($pengajuan === null || $nomor < 1 || $nomor > 10, 404);
 
         $state = $pengajuan['alur'][$nomor - 1]['state'];
         abort_if($state === 'menunggu', 404);
 
         $model = $pengajuan['model'];
-        $paket = $nomor >= 6 ? Alur::paketUtama($model) : null;
+        $paket = $nomor >= 6 ? (Alur::paketDipilih($model, request("paket")) ?? Alur::paketUtama($model)) : null;
         abort_if($nomor >= 6 && $paket === null, 404);
 
         $umum = [

@@ -30,6 +30,7 @@ class Pengadaan extends Model
     'Jumlah_termin',
     'Vendor',
     'Tanggal_mulai',
+    'Nomor_pengadaan',
     'Target_pengiriman',
     'Tanggal_pengingat',
     'Nominal_harga_perkiraan',

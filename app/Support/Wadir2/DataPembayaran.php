@@ -75,7 +75,7 @@ class DataPembayaran
         // Dokumen pembayaran termin aktif + dokumen kontrak/SPK sebagai dasar pembayaran
         $dokumen = ($bayar?->dokumen ?? collect())
             ->whereNotIn('Kategori_dokumen', ['Bukti Transfer', 'Perintah Pembayaran'])
-            ->concat($p->dokumen->whereIn('Kategori_dokumen', ['Surat Kontrak', 'SPK', 'Surat Pesanan']))
+            ->concat($p->dokumen->whereIn('Kategori_dokumen', ['Surat Kontrak', 'SPK', 'Surat Pesanan', 'Kwitansi']))
             ->sortByDesc('Id_dokumen')
             ->map(fn ($d) => Format::berkas($d))
             ->values()

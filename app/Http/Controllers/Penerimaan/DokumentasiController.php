@@ -30,29 +30,22 @@ class DokumentasiController extends Controller
     {
         $data = $request->validate([
             'nama_penerima' => ['required', 'string', 'max:255'],
-            'unit_bagian' => ['required', 'string', 'max:255'],
             'tanggal_penerimaan' => ['required', 'date', 'before_or_equal:today'],
             'catatan' => ['nullable', 'string', 'max:2000'],
             'foto_barang' => ['required', 'array', 'min:1', 'max:12'],
             'foto_barang.*' => ['image', 'max:5120'],
-            'sertifikat_uji_fungsi' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
-            'dokumen_serah_terima' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
-            'tanda_tangan' => ['required', 'string', 'starts_with:data:image/png;base64,'],
+            // Satu isian dokumen pendukung yang menerima lebih dari satu file
+            'dokumen_pendukung' => ['required', 'array', 'min:1', 'max:10'],
+            'dokumen_pendukung.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ], [
             'foto_barang.required' => 'Minimal satu foto fisik barang wajib diunggah.',
-            'dokumen_serah_terima.required' => 'Dokumen serah terima penyedia wajib diunggah.',
-            'tanda_tangan.required' => 'Tanda tangan digital penerima wajib diisi.',
+            'dokumen_pendukung.required' => 'Minimal satu dokumen pendukung (mis. serah terima penyedia) wajib diunggah.',
         ]);
-
-        $ttdBiner = base64_decode(substr($data['tanda_tangan'], strlen('data:image/png;base64,')), true);
-        if ($ttdBiner === false || strlen($ttdBiner) < 100 || substr($ttdBiner, 1, 3) !== 'PNG') {
-            throw ValidationException::withMessages(['tanda_tangan' => 'Format tanda tangan tidak valid.']);
-        }
 
         $tersimpan = [];
 
         try {
-            $p = DB::transaction(function () use ($request, $id, $data, $ttdBiner, &$tersimpan) {
+            $p = DB::transaction(function () use ($request, $id, $data, &$tersimpan) {
                 $p = Alur::kunciPaket($id);
 
                 if ($p->Status_pengadaan !== Alur::P_PENGIRIMAN || PenerimaanBarang::where('Id_pengadaan', $id)->exists()) {
@@ -76,15 +69,8 @@ class DokumentasiController extends Controller
                     $simpan($foto, 'Foto Barang');
                 }
 
-                $serahTerima = $simpan($request->file('dokumen_serah_terima'), 'Dokumen Serah Terima');
-
-                if ($request->hasFile('sertifikat_uji_fungsi')) {
-                    $simpan($request->file('sertifikat_uji_fungsi'), 'Sertifikat Uji Fungsi');
-                }
-
-                $pathTtd = 'dokumen/tanda-tangan/ttd-' . $p->Id_pengadaan . '-' . now()->format('YmdHis') . '.png';
-                Storage::disk('public')->put($pathTtd, $ttdBiner);
-                $tersimpan[] = $pathTtd;
+                $pendukung = collect($request->file('dokumen_pendukung', []))->map(fn ($b) => $simpan($b, 'Dokumen Pendukung'));
+                $serahTerima = $pendukung->first();
 
                 PenerimaanBarang::create([
                     'Id_pengadaan' => $p->Id_pengadaan,
@@ -93,9 +79,9 @@ class DokumentasiController extends Controller
                     'Bukti_terima' => $serahTerima->File_path,
                     'Tanggal_terima' => $data['tanggal_penerimaan'],
                     'Nama_penerima' => $data['nama_penerima'],
-                    'Unit_penerima' => $data['unit_bagian'],
+                    'Unit_penerima' => null,
                     'Catatan_terima' => $data['catatan'] ?? null,
-                    'Tanda_tangan' => $pathTtd,
+                    'Tanda_tangan' => null,
                     'Nomor_penerimaan' => sprintf('PB-%s-%04d', now()->format('Y'), $p->Id_pengadaan),
                     'Dicatat_pada' => now(),
                 ]);

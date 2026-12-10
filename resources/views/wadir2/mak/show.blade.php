@@ -121,25 +121,8 @@
 
                 <!-- Kartu Form Alokasi Anggaran (MAK): dapat diisi -->
                 <section class="rounded-2xl border border-gray-100 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-                    <h2 class="text-[16px] font-bold leading-6 text-brand-800">Form Alokasi Anggaran (MAK)</h2>
-
-                    <label for="mata_anggaran_kegiatan" class="mb-[6px] mt-[14px] block text-[12px] font-semibold text-gray-800">Mata Anggaran Kegiatan (MAK)</label>
-                    <!-- Kolom Mata Anggaran: hasil penetapan/split MAK oleh Perencanaan (hanya-baca) -->
-                    <div class="relative">
-                        <input id="mata_anggaran_kegiatan" name="mata_anggaran_kegiatan" type="text" readonly title="MAK ditetapkan oleh Perencanaan" value="{{ $permohonan['anggaran']['mata_anggaran'] }}"
-                               class="h-10 w-full rounded-lg border border-gray-200 bg-white pl-3 pr-9 text-[13px] text-gray-900 outline-none transition focus:border-tosca-600 focus:ring-2 focus:ring-tosca-600/20">
-                        <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-                        </svg>
-                    </div>
-
-                    <label for="jumlah_alokasi" class="mb-[6px] mt-[14px] block text-[12px] font-semibold text-gray-800">Jumlah Alokasi</label>
-                    <!-- Kotak awalan "Rp" menyatu dengan kolom angka -->
-                    <div class="flex h-10 overflow-hidden rounded-lg border border-gray-200 focus-within:border-tosca-600 focus-within:ring-2 focus-within:ring-tosca-600/20">
-                        <span class="flex w-[42px] shrink-0 items-center justify-center bg-[#e9ecef] text-[13px] font-semibold text-gray-700">Rp</span>
-                        <input id="jumlah_alokasi" name="jumlah_alokasi" type="text" inputmode="numeric" readonly value="{{ $permohonan['anggaran']['jumlah_alokasi'] }}"
-                               class="min-w-0 flex-1 bg-white px-3 text-[13px] text-gray-900 outline-none">
-                    </div>
+                    <h2 class="text-[16px] font-bold leading-6 text-brand-800">Alokasi Anggaran (Split MAK)</h2>
+                    <x-wadir2.rincian-mak :alokasi="$permohonan['alokasi']" :total="$permohonan['anggaran']['jumlah_alokasi']" />
                 </section>
 
                 <!-- Modal Memo Persetujuan (komponen, disembunyikan secara default; berada di dalam form agar berkas ikut terkirim) -->
@@ -175,23 +158,8 @@
 
             <!-- Kartu Form Alokasi Anggaran (MAK): terisi dan hanya-baca karena memo sudah terbit -->
             <section class="rounded-2xl border border-gray-100 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-                <h2 class="text-[16px] font-bold leading-6 text-brand-800">Form Alokasi Anggaran (MAK)</h2>
-
-                <label for="mata_anggaran_kegiatan" class="mb-[6px] mt-[14px] block text-[12px] font-semibold text-gray-800">Mata Anggaran Kegiatan (MAK)</label>
-                <div class="relative">
-                    <input id="mata_anggaran_kegiatan" name="mata_anggaran_kegiatan" type="text" readonly value="{{ $permohonan['anggaran']['mata_anggaran'] }}"
-                           class="h-10 w-full cursor-default rounded-lg border border-gray-200 bg-white pl-3 pr-9 text-[13px] text-gray-900 outline-none">
-                    <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-                    </svg>
-                </div>
-
-                <label for="jumlah_alokasi" class="mb-[6px] mt-[14px] block text-[12px] font-semibold text-gray-800">Jumlah Alokasi</label>
-                <div class="flex h-10 overflow-hidden rounded-lg border border-gray-200">
-                    <span class="flex w-[42px] shrink-0 items-center justify-center bg-[#e9ecef] text-[13px] font-semibold text-gray-700">Rp</span>
-                    <input id="jumlah_alokasi" name="jumlah_alokasi" type="text" readonly value="{{ $permohonan['anggaran']['jumlah_alokasi'] }}"
-                           class="min-w-0 flex-1 cursor-default bg-white px-3 text-[13px] text-gray-900 outline-none">
-                </div>
+                <h2 class="text-[16px] font-bold leading-6 text-brand-800">Alokasi Anggaran (Split MAK)</h2>
+                    <x-wadir2.rincian-mak :alokasi="$permohonan['alokasi']" :total="$permohonan['anggaran']['jumlah_alokasi']" />
             </section>
 
             <!-- Kartu Keputusan Persetujuan (2): status persetujuan PPK memakai komponen bersama x-unit.kartu-persetujuan -->

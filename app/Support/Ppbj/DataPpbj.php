@@ -37,6 +37,9 @@ class DataPpbj
             'judul' => $p->pengajuan?->Judul_surat ?? '-',
             'status' => $status,
             'pic' => $p->penugasanPPK?->petugas?->Nama_lengkap ?? 'Belum ditugaskan',
+            // Indikator posisi proses saat ini (mis. "Review di PP")
+            'posisi' => Alur::posisiPaket($p),
+            'kode' => $p->kode(),
             'nomor_spk' => $p->Nomor_kontrak ?: $p->kode(),
             'tanggal' => Format::tanggal($p->Tanggal_terbit_kontrak ?? $p->Target_pengiriman),
             'bulan' => Format::carbon($p->pengajuan?->Tanggal_surat)?->format('Y-m'),
@@ -146,6 +149,7 @@ class DataPpbj
             'nilai_dasar_metode' => (float) ($p->Nominal_harga_akhir ?? $p->Nominal_anggaran),
             'aturan_metode' => \App\Support\MetodePengadaan::ATURAN,
             'routing' => \App\Support\MetodePengadaan::routing($p->Nominal_harga_akhir ?? $p->Nominal_anggaran),
+            'posisi' => Alur::posisiPaket($p),
             'opsi_metode' => Referensi::opsi('Metode Pengadaan') ?: ['Pengadaan Langsung', 'E-Purchasing (Inaproc)', 'SPSE', 'Tender', 'Non-Tender'],
             'jenis' => $p->Jenis_pengadaan,
             'opsi_jenis' => Referensi::opsi('Jenis Pengadaan') ?: ['Barang', 'Jasa', 'Konstruksi'],
@@ -182,31 +186,40 @@ class DataPpbj
     public static function formKontrak(Pengadaan $p): array
     {
         $p->loadMissing('terminPengadaan');
-        $t1 = $p->terminPengadaan->firstWhere('Termin_ke', 1);
-        $t2 = $p->terminPengadaan->firstWhere('Termin_ke', 2);
-        $r1 = $p->reminder()->where('Termin_ke', 1)->first();
-        $r2 = $p->reminder()->where('Termin_ke', 2)->first();
+        $pengingatTermin = $p->reminder()->whereNotNull('Termin_ke')->get()->keyBy('Termin_ke');
         $nilai = $p->Nominal_harga_akhir ?? $p->Nominal_anggaran;
 
         return [
             'nomor_dokumen' => old('nomor_dokumen', $p->Nomor_kontrak ?? sprintf('KTR/PBJ/%s/%04d', now()->format('Y'), $p->Id_pengadaan)),
             'jenis_dokumen' => old('jenis_dokumen', $p->Jenis_dokumen_kontrak ?? 'Surat Kontrak'),
-            'opsi_jenis_dokumen' => ['Surat Kontrak', 'SPK', 'Surat Pesanan'],
-            'nomor_pengadaan' => $p->kode(),
-            'opsi_pengadaan' => [$p->kode()],
+            'opsi_jenis_dokumen' => ['Surat Kontrak', 'SPK', 'Surat Pesanan', 'Kwitansi'],
+            // Nilai kontrak = nilai paket (tidak diisi ulang); status kontrak diatur otomatis oleh sistem
+            'nilai_paket' => Format::rupiah($nilai),
+            // Nomor pengadaan: angka berurut otomatis dari sistem (tetap bila sudah pernah diberikan)
+            'nomor_pengadaan' => $p->Nomor_pengadaan ?: self::nomorPengadaanBerikutnya(),
             'nilai' => old('nilai', number_format((float) $nilai, 0, ',', '.')),
             'status' => old('status', $p->Status_kontrak ?? 'Kontrak Terbit'),
             'opsi_status' => ['Kontrak Terbit', 'Menunggu Pengiriman'],
             'tanggal_terbit' => old('tanggal_terbit', $p->Tanggal_terbit_kontrak?->format('Y-m-d') ?? now()->format('Y-m-d')),
-            'tanggal_mulai' => old('tanggal_mulai', $p->Tanggal_mulai?->format('Y-m-d') ?? now()->format('Y-m-d')),
             'target_pengiriman' => old('target_pengiriman', $p->Target_pengiriman?->format('Y-m-d') ?? now()->addDays(14)->format('Y-m-d')),
             'tanggal_pengingat' => old('tanggal_pengingat', $p->Tanggal_pengingat?->format('Y-m-d') ?? now()->addDays(12)->format('Y-m-d')),
-            'jumlah_termin' => (int) old('jumlah_termin', $p->Jumlah_termin ?: 1),
-            'termin_1_nominal' => old('termin_1_nominal', $t1 ? number_format((float) $t1->Nominal_termin, 0, ',', '.') : number_format((float) $nilai, 0, ',', '.')),
-            'termin_1_tanggal' => old('termin_1_tanggal', $r1?->Tanggal_pengiriman?->format('Y-m-d') ?? now()->addDays(30)->format('Y-m-d')),
-            'termin_2_nominal' => old('termin_2_nominal', $t2 ? number_format((float) $t2->Nominal_termin, 0, ',', '.') : ''),
-            'termin_2_tanggal' => old('termin_2_tanggal', $r2?->Tanggal_pengiriman?->format('Y-m-d') ?? now()->addDays(60)->format('Y-m-d')),
+            // Termin pembayaran: boleh lebih dari satu (baris dinamis)
+            'termin' => old('termin', $p->terminPengadaan->isNotEmpty()
+                ? $p->terminPengadaan->sortBy('Termin_ke')->map(fn ($t) => [
+                    'nominal' => number_format((float) $t->Nominal_termin, 0, ',', '.'),
+                    'tanggal' => $pengingatTermin->get($t->Termin_ke)?->Tanggal_pengiriman?->format('Y-m-d') ?? now()->addDays(30 * $t->Termin_ke)->format('Y-m-d'),
+                ])->values()->all()
+                : [['nominal' => number_format((float) $nilai, 0, ',', '.'), 'tanggal' => now()->addDays(30)->format('Y-m-d')]]),
         ];
+    }
+
+    /** Nomor pengadaan berikutnya: angka berurut 4 digit (0001, 0002, ...) */
+    public static function nomorPengadaanBerikutnya(): string
+    {
+        $terakhir = (int) Pengadaan::whereNotNull('Nomor_pengadaan')->get(['Nomor_pengadaan'])
+            ->map(fn ($p) => (int) $p->Nomor_pengadaan)->max();
+
+        return str_pad((string) ($terakhir + 1), 4, '0', STR_PAD_LEFT);
     }
 
     /** Detail pembayaran untuk satu paket */
@@ -232,7 +245,7 @@ class DataPpbj
             ->all();
 
         $legal = collect($dokumenBayar)->where('kategori', 'Dokumen Legal Vendor')->values()->all();
-        $kontrakDok = $p->dokumen->whereIn('Kategori_dokumen', ['Surat Kontrak', 'SPK', 'Surat Pesanan'])->map(fn ($d) => Format::berkas($d))->values()->all();
+        $kontrakDok = $p->dokumen->whereIn('Kategori_dokumen', ['Surat Kontrak', 'SPK', 'Surat Pesanan', 'Kwitansi'])->map(fn ($d) => Format::berkas($d))->values()->all();
 
         $revisi = $bayar?->Status_bayar === 'Revisi'
             ? RiwayatApproval::with('approver')->where('Id_pengadaan', $p->Id_pengadaan)
@@ -258,10 +271,25 @@ class DataPpbj
             'nomor_pengadaan' => $p->kode(),
             'penerimaan' => $p->penerimaan ? Format::tanggal($p->penerimaan->Tanggal_terima) . ' · diterima' : '-',
             'catatan_terima' => $p->penerimaan
-                ? ($p->penerimaan->Nama_penerima ?? '-') . ' · ' . ($p->penerimaan->Unit_penerima ?? '-') . ' · ' . Format::tanggal($p->penerimaan->Tanggal_terima, 'd F Y') . '.'
+                ? ($p->penerimaan->Nama_penerima ?? '-') . ' · ' . Format::tanggal($p->penerimaan->Tanggal_terima, 'd F Y') . '.'
                 : '-',
             'catatan_revisi' => $revisi ? str_replace('Pembayaran ', '', $revisi->Tahapan_approval) . ' (' . $revisi->Status_approval . '): ' . $revisi->Catatan : null,
             'catatan_paket' => "Termin {$termin} dari {$jumlahTermin}. Paket diteruskan ke Keuangan hanya setelah PPK DAN Wadir 2 menyetujui.",
+            // Pesan Wadir 2 & PPK yang menyertai memo persetujuan pembayaran termin ini
+            'pesan_persetujuan' => \App\Models\RiwayatApproval::with('approver')
+                ->where('Id_pengadaan', $p->Id_pengadaan)
+                ->whereIn('Tahapan_approval', ['Pembayaran Wadir 2', 'Pembayaran PPK'])
+                ->where('Versi_pengajuan', $termin)
+                ->orderByDesc('Tanggal_approval')
+                ->get()
+                ->unique('Tahapan_approval')
+                ->map(fn ($r) => [
+                    'pihak' => str_replace('Pembayaran ', '', $r->Tahapan_approval),
+                    'nama' => $r->approver?->Nama_lengkap ?? '-',
+                    'status' => $r->Status_approval,
+                    'pesan' => $r->Catatan ?: '-',
+                    'waktu' => Format::tanggal($r->Tanggal_approval, 'd M Y'),
+                ])->values()->all(),
             'dokumen_unggah' => $dokumenBayar,
             'dokumen_paket' => array_merge($dokumenBayar, $kontrakDok),
             'dokumen_legal' => $legal,

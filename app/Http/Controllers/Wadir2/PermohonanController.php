@@ -41,7 +41,10 @@ class PermohonanController extends Controller
         $validated = $request->validate([
             'permohonan_id' => ['required', 'integer', Rule::in([$id])],
             'keputusan' => ['required', Rule::in(['setuju', 'revisi', 'tolak'])],
-            'alasan_persetujuan' => ['nullable', 'string', 'max:2000'],
+            // Setiap keputusan (setuju/revisi/tolak) wajib disertai catatan/alasan
+            'alasan_persetujuan' => ['required', 'string', 'max:2000'],
+        ], [
+            'alasan_persetujuan.required' => 'Catatan/alasan keputusan wajib diisi.',
         ]);
 
         $catatan = trim((string) ($validated['alasan_persetujuan'] ?? ''));
@@ -122,21 +125,4 @@ class PermohonanController extends Controller
             ->with('success', "Keputusan {$this->tahapan} untuk permohonan {$pengajuan->No_surat} berhasil disimpan.");
     }
 
-    /** "Kirim Ke PPBJ": meneruskan permohonan bila Perencanaan, memo Wadir 2, dan memo PPK sudah lengkap. */
-    public function kirimPpbj(int $id)
-    {
-        $pengajuan = PengajuanSurat::findOrFail($id);
-
-        if ($pengajuan->Status_surat === Alur::DIPROSES_PPBJ) {
-            return back()->with('info', 'Permohonan ini sudah diteruskan ke PPBJ.');
-        }
-
-        if (! DataDetailPermohonan::siapKePpbj($pengajuan)) {
-            return back()->withErrors(['permohonan' => 'Permohonan belum dapat diteruskan: Perencanaan, memo Wadir 2, dan memo PPK harus lengkap terlebih dahulu.']);
-        }
-
-        \App\Http\Controllers\Wadir2\MakController::teruskanKePpbj($pengajuan);
-
-        return back()->with('success', "Permohonan {$pengajuan->No_surat} diteruskan ke PPBJ.");
-    }
 }

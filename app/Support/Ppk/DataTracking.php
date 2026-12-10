@@ -25,7 +25,14 @@ class DataTracking
                 'tgl_surat' => Format::tanggal($p->Tanggal_surat),
                 'judul' => $p->Judul_surat,
                 'status' => self::status($p),
-                'tahap' => Alur::tahapAktif($p),
+                'tahap' => $tahap = Alur::tahapAktif($p),
+                // Tag untuk kartu ringkasan tracking (per kelompok tahap)
+                'kelompok' => [match (true) {
+                    $tahap <= 5 => 'tahap-permohonan',
+                    $tahap <= 7 => 'tahap-pengadaan',
+                    $tahap === 8 => 'tahap-dokumentasi',
+                    default => 'tahap-pembayaran',
+                }],
                 'tgl_kirim' => Format::tanggal($p->Tanggal_surat),
                 'bulan' => Format::carbon($p->Tanggal_surat)?->format('Y-m'),
                 'unit' => $p->Asal_surat,
@@ -43,7 +50,7 @@ class DataTracking
         return $ringkas;
     }
 
-    public static function cari(int $id): ?array
+    public static function cari(int $id, mixed $idPaket = null): ?array
     {
         $p = PengajuanSurat::with(['pengadaan', 'pemohon'])->find($id);
 
@@ -59,7 +66,11 @@ class DataTracking
             'judul' => $p->Judul_surat,
             'tujuan' => $p->Tujuan_pengadaan,
             'total_anggaran' => Format::rupiah($p->Nominal_pengadaan) . ',00',
-            'alur' => Alur::alur($p),
+            // Tracking per paket pengadaan (?paket=): tahap 5-10 mengikuti paket terpilih
+            'paket_dipilih' => ($paket = Alur::paketDipilih($p, $idPaket))?->Id_pengadaan,
+            'paket_label' => $paket ? $paket->kode() . ' · ' . $paket->Jenis_pengadaan . ' — ' . Alur::posisiPaket($paket) : null,
+            'pilihan_paket' => Alur::pilihanPaket($p),
+            'alur' => Alur::alur($p, $paket),
             'model' => $p,
         ];
     }

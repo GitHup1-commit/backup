@@ -21,11 +21,8 @@ class DashboardController extends Controller
     public function index(Request $request)
     {
         $q = trim((string) $request->query('q', ''));
-        $status = (string) $request->query('status', '');
-
-        if (!in_array($status, self::FILTER_STATUS, true)) {
-            $status = '';
-        }
+        $dipilih = \App\Support\FilterStatus::dipilih($request, self::FILTER_STATUS);
+        $status = implode(',', $dipilih);
 
         // Identitas pengguna yang sedang login.
         $idUser = auth()->user()->Id_user;
@@ -69,10 +66,10 @@ class DashboardController extends Controller
             'ditolak' => ['Ditolak', Alur::DIBATALKAN],
         ];
 
-        if ($status !== '') {
+        if ($dipilih !== []) {
             $query->whereIn(
                 'Status_surat',
-                $pemetaanStatus[$status]
+                collect($dipilih)->flatMap(fn ($s) => $pemetaanStatus[$s])->all()
             );
         }
 
@@ -108,10 +105,10 @@ class DashboardController extends Controller
                 'status' => $pemetaanTampilan[$item->Status_surat]
                     ?? Alur::statusRingkas($item->Status_surat),
                 'tgl_surat' => $item->Tanggal_surat
-                    ? $item->Tanggal_surat->format('d/m/Y')
+                    ? $item->Tanggal_surat->locale('id')->translatedFormat('d M Y')
                     : '-',
                 'tgl_kirim' => $item->Tanggal_surat
-                    ? $item->Tanggal_surat->format('d/m/Y')
+                    ? $item->Tanggal_surat->locale('id')->translatedFormat('d M Y')
                     : '-',
             ];
         });
@@ -138,18 +135,22 @@ class DashboardController extends Controller
             'ringkasan' => [
                 [
                     'jumlah' => $menungguProses,
+                    'status' => 'menunggu,diproses',
                     'label' => "Menunggu\nProses",
                 ],
                 [
                     'jumlah' => $selesai,
+                    'status' => 'selesai',
                     'label' => "Permohonan\nSelesai",
                 ],
                 [
                     'jumlah' => $revisi,
+                    'status' => 'revisi',
                     'label' => "Perlu\nDirevisi",
                 ],
                 [
                     'jumlah' => $ditolak,
+                    'status' => 'ditolak',
                     'label' => "Permohonan\nDitolak",
                 ],
             ],

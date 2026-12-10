@@ -141,11 +141,8 @@ $approvalTerakhir = DB::table('riwayat_approval')
         'deskripsi' => $pengajuan->Tujuan_pengadaan,
         'asal_unit' => $pengajuan->Asal_surat,
 
-        'dokumen' => [
-            'rab' => $dokumenLama->get('RAB'),
-            'kak' => $dokumenLama->get('KAK'),
-            'spesifikasi' => $dokumenLama->get('Spesifikasi'),
-        ],
+        // Seluruh lampiran tersimpan (satu kelompok "Dokumen Spesifikasi", bisa lebih dari satu file)
+        'dokumen' => $pengajuan->dokumen->whereIn('Kategori_dokumen', ['RAB', 'KAK', 'Spesifikasi'])->sortBy('Id_dokumen')->values(),
 
         // Draft belum memiliki catatan permintaan revisi dari peninjau.
         'permintaan_perbaikan' => [
@@ -263,7 +260,7 @@ public function show(int $id)
 
     // 6. Format tanggal pengajuan.
     $tanggalPengajuan = $pengajuan->Tanggal_surat
-        ? $pengajuan->Tanggal_surat->format('d/m/Y')
+        ? $pengajuan->Tanggal_surat->locale('id')->translatedFormat('d M Y')
         : '-';
 
     // 7. Ambil informasi dokumen lampiran.
@@ -401,7 +398,11 @@ $perencanaanState = $approvalPerencanaan
     );
 
     // 13. Susun timeline 10 tahap dari status pengajuan dan paket pengadaan.
-    $alur = collect(Alur::alur($pengajuan->load('pengadaan')))->map(fn (array $tahap) => [
+    // Tracking per paket: permohonan -> MAK -> paket pengadaan (?mak=&paket=)
+    $pengajuan->load('pengadaan');
+    $pilihanPaket = Alur::pilihanPaket($pengajuan);
+    $paketTracking = Alur::paketDipilih($pengajuan, request('paket'));
+    $alur = collect(Alur::alur($pengajuan, $paketTracking))->map(fn (array $tahap) => [
         'state' => $tahap['state'],
         'nomor' => sprintf('%02d.', $tahap['nomor']),
         'judul' => $tahap['judul'],
@@ -413,6 +414,13 @@ $perencanaanState = $approvalPerencanaan
     return view('unit.permohonan.show', [
         'permohonan' => $permohonan,
         'alur' => $alur,
+        'pilihanPaket' => $pilihanPaket,
+        'paketTracking' => $paketTracking ? [
+            'id' => $paketTracking->Id_pengadaan,
+            'kode' => $paketTracking->kode(),
+            'jenis' => $paketTracking->Jenis_pengadaan,
+            'posisi' => Alur::posisiPaket($paketTracking),
+        ] : null,
     ]);
 }
 
@@ -434,37 +442,16 @@ public function store(Request $request)
         ],
 
         'judul_pengadaan' => ['required', 'string', 'max:255'],
-        'asal_unit' => ['required', 'string', 'max:255'],
         'alasan_kebutuhan' => ['required', 'string', 'max:255'],
         'nilai_anggaran' => ['nullable', 'string', 'max:255'],
 
-        'rab' => [
-            Rule::requiredIf($request->aksi === 'kirim'),
-            'nullable',
-            'file',
-            'mimes:pdf,xlsx,zip',
-            'max:10240',
-        ],
-
-        'kak' => [
-            Rule::requiredIf($request->aksi === 'kirim'),
-            'nullable',
-            'file',
-            'mimes:pdf,xlsx,zip',
-            'max:10240',
-        ],
-
-        'spesifikasi' => [
-            Rule::requiredIf($request->aksi === 'kirim'),
-            'nullable',
-            'file',
-            'mimes:pdf,xlsx,zip',
-            'max:10240',
-        ],
+        // Satu isian "Dokumen Spesifikasi" yang menerima lebih dari satu file
+        'dokumen_spesifikasi' => [Rule::requiredIf($request->aksi === 'kirim'), 'nullable', 'array', 'max:10'],
+        'dokumen_spesifikasi.*' => ['file', 'mimes:pdf,xlsx,docx,zip', 'max:10240'],
     ], [
-        'rab.required' => 'Dokumen RAB wajib diunggah sebelum pengajuan dikirim.',
-        'kak.required' => 'Dokumen KAK wajib diunggah sebelum pengajuan dikirim.',
-        'spesifikasi.required' => 'Dokumen Spesifikasi wajib diunggah sebelum pengajuan dikirim.',
+        'dokumen_spesifikasi.required' => 'Dokumen Spesifikasi wajib diunggah (minimal 1 file) sebelum permohonan dikirim.',
+        'dokumen_spesifikasi.*.mimes' => 'Dokumen Spesifikasi harus berformat PDF, XLSX, DOCX, atau ZIP.',
+        'dokumen_spesifikasi.*.max' => 'Ukuran setiap file maksimal 10 MB.',
         'nomor_surat.unique' => 'Nomor surat tersebut sudah pernah digunakan.',
     ]);
 
@@ -485,7 +472,7 @@ public function store(Request $request)
                 'Id_user_pemohon' => auth()->user()->Id_user,
                 'Tujuan_pengadaan' => $request->alasan_kebutuhan,
                 'Status_surat' => $status,
-                'Asal_surat' => $request->asal_unit,
+                'Asal_surat' => $this->asalUnit(),
                 'Tanggal_surat' => now()->toDateString(),
                 'Judul_surat' => $request->judul_pengadaan,
                 'No_surat' => $request->nomor_surat,
@@ -494,28 +481,17 @@ public function store(Request $request)
 
             $idPengajuanBaru = $pengajuan->Id_pengajuan;
 
-            // Menyimpan setiap dokumen yang diunggah.
-            $kategoriDokumen = [
-                'rab' => 'RAB',
-                'kak' => 'KAK',
-                'spesifikasi' => 'Spesifikasi',
-            ];
+            // Menyimpan setiap file Dokumen Spesifikasi yang diunggah.
+            foreach ((array) $request->file('dokumen_spesifikasi', []) as $file) {
+                $path = \App\Support\Unggah::simpan($file, 'dokumen-pengajuan');
+                $fileTersimpan[] = $path;
 
-            foreach ($kategoriDokumen as $field => $kategori) {
-                if ($request->hasFile($field)) {
-                    $file = $request->file($field);
-
-                    $path = \App\Support\Unggah::simpan($file, 'dokumen-pengajuan');
-
-                    $fileTersimpan[] = $path;
-
-                    $pengajuan->dokumen()->create([
-                        'Id_pengadaan' => null,
-                        'Tanggal_dokumen' => now()->toDateString(),
-                        'File_path' => $path,
-                        'Kategori_dokumen' => $kategori,
-                    ]);
-                }
+                $pengajuan->dokumen()->create([
+                    'Id_pengadaan' => null,
+                    'Tanggal_dokumen' => now()->toDateString(),
+                    'File_path' => $path,
+                    'Kategori_dokumen' => 'Spesifikasi',
+                ]);
             }
         });
     } catch (\Throwable $e) {
@@ -569,42 +545,26 @@ $pengajuan = PengajuanSurat::with('dokumen')
         ],
 
         'judul_pengadaan' => ['required', 'string', 'max:255'],
-        'asal_unit' => ['required', 'string', 'max:255'],
         'alasan_kebutuhan' => ['required', 'string', 'max:255'],
         'nilai_anggaran' => ['nullable', 'string', 'max:255'],
-
-        'rab' => ['nullable', 'file', 'mimes:pdf,xlsx,zip', 'max:10240'],
-        'kak' => ['nullable', 'file', 'mimes:pdf,xlsx,zip', 'max:10240'],
-        'spesifikasi' => ['nullable', 'file', 'mimes:pdf,xlsx,zip', 'max:10240'],
+        'dokumen_spesifikasi' => ['nullable', 'array', 'max:10'],
+        'dokumen_spesifikasi.*' => ['file', 'mimes:pdf,xlsx,docx,zip', 'max:10240'],
+        'hapus_dokumen' => ['nullable', 'array'],
+        'hapus_dokumen.*' => ['integer'],
+    ], [
+        'dokumen_spesifikasi.*.mimes' => 'Dokumen Spesifikasi harus berformat PDF, XLSX, DOCX, atau ZIP.',
+        'dokumen_spesifikasi.*.max' => 'Ukuran setiap file maksimal 10 MB.',
     ]);
 
-    $kategoriDokumen = [
-        'rab' => 'RAB',
-        'kak' => 'KAK',
-        'spesifikasi' => 'Spesifikasi',
-    ];
+    // Lampiran lama yang tetap dipertahankan (selain yang dicentang untuk dihapus)
+    $lampiranLama = $pengajuan->dokumen->whereIn('Kategori_dokumen', ['RAB', 'KAK', 'Spesifikasi']);
+    $dokumenDihapus = $lampiranLama->whereIn('Id_dokumen', array_map('intval', (array) $request->input('hapus_dokumen', [])));
+    $sisaLampiran = $lampiranLama->count() - $dokumenDihapus->count();
 
-    // Periksa dokumen yang sudah tersimpan.
-    $dokumenLama = $pengajuan->dokumen->keyBy('Kategori_dokumen');
-
-    // Jika akan dikirim, setiap kategori wajib memiliki dokumen.
-    if ($request->aksi === 'kirim') {
-        $pesanError = [];
-
-        foreach ($kategoriDokumen as $field => $kategori) {
-            $sudahAda = $dokumenLama->has($kategori);
-            $adaUploadBaru = $request->hasFile($field);
-
-            if (!$sudahAda && !$adaUploadBaru) {
-                $pesanError[$field] = "Dokumen {$kategori} wajib diunggah sebelum permohonan dikirim.";
-            }
-        }
-
-        if (!empty($pesanError)) {
-            return back()
-                ->withErrors($pesanError)
-                ->withInput();
-        }
+    if ($request->aksi === 'kirim' && $sisaLampiran + count((array) $request->file('dokumen_spesifikasi', [])) < 1) {
+        return back()
+            ->withErrors(['dokumen_spesifikasi' => 'Dokumen Spesifikasi wajib ada (minimal 1 file) sebelum permohonan dikirim.'])
+            ->withInput();
     }
 
     $fileTersimpan = [];
@@ -615,8 +575,7 @@ $pengajuan = PengajuanSurat::with('dokumen')
             $request,
             $pengajuan,
             $statusSebelumnya,
-            $kategoriDokumen,
-            $dokumenLama,
+            $dokumenDihapus,
             &$fileTersimpan,
             &$fileLamaUntukDihapus
         ) {
@@ -644,7 +603,7 @@ $statusBaru = $request->aksi === 'kirim'
 // Perbarui informasi pengajuan.
 $pengajuan->update([
     'Tujuan_pengadaan' => $request->alasan_kebutuhan,
-    'Asal_surat' => $request->asal_unit,
+    'Asal_surat' => $this->asalUnit(),
     'Judul_surat' => $request->judul_pengadaan,
     'No_surat' => $request->nomor_surat,
     'Nominal_pengadaan' => $this->nominal($request->nilai_anggaran),
@@ -653,35 +612,22 @@ $pengajuan->update([
 $pengajuan->Versi_pengajuan = $versiPengajuan;
 $pengajuan->save();
 
-            // Ganti dokumen hanya jika pengguna mengunggah file baru.
-            foreach ($kategoriDokumen as $field => $kategori) {
-                if (!$request->hasFile($field)) {
-                    continue;
-                }
+            // Hapus lampiran yang dicentang, lalu tambahkan file Dokumen Spesifikasi baru.
+            foreach ($dokumenDihapus as $dokumen) {
+                $fileLamaUntukDihapus[] = $dokumen->File_path;
+                $dokumen->delete();
+            }
 
-                $file = $request->file($field);
-
+            foreach ((array) $request->file('dokumen_spesifikasi', []) as $file) {
                 $path = \App\Support\Unggah::simpan($file, 'dokumen-pengajuan');
-
                 $fileTersimpan[] = $path;
 
-                $dokumenSebelumnya = $dokumenLama->get($kategori);
-
-                if ($dokumenSebelumnya) {
-                    $fileLamaUntukDihapus[] = $dokumenSebelumnya->File_path;
-
-                    $dokumenSebelumnya->update([
-                        'File_path' => $path,
-                        'Tanggal_dokumen' => now()->toDateString(),
-                    ]);
-                } else {
-                    $pengajuan->dokumen()->create([
-                        'Id_pengadaan' => null,
-                        'Tanggal_dokumen' => now()->toDateString(),
-                        'File_path' => $path,
-                        'Kategori_dokumen' => $kategori,
-                    ]);
-                }
+                $pengajuan->dokumen()->create([
+                    'Id_pengadaan' => null,
+                    'Tanggal_dokumen' => now()->toDateString(),
+                    'File_path' => $path,
+                    'Kategori_dokumen' => 'Spesifikasi',
+                ]);
             }
         });
     } catch (\Throwable $e) {
@@ -715,6 +661,14 @@ $pengajuan->save();
 }
 
     /** Nominal hanya angka (format rupiah dibersihkan); null bila kosong */
+    /** Asal unit pengusul diambil otomatis dari data unit akun User Unit yang login */
+    private function asalUnit(): string
+    {
+        $user = auth()->user();
+
+        return $user?->unit?->Nama_unit ?: ($user?->Asal_unit ?: '-');
+    }
+
     private function nominal(?string $nilai): ?string
     {
         $angka = Format::angka($nilai);

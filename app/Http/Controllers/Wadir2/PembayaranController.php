@@ -32,9 +32,9 @@ class PembayaranController extends Controller
         return view('wadir2.pembayaran.index', [
             'prefixRute' => $this->prefixRute,
             'ringkasan' => [
-                ['jumlah' => $semua->count(), 'label' => "Dokumen\nDitugaskan"],
-                ['jumlah' => $semua->where('status', 'diproses')->count(), 'label' => "Menunggu\nPersetujuan"],
-                ['jumlah' => $semua->where('status', 'selesai')->count(), 'label' => 'Persetujuan Selesai'],
+                ['jumlah' => $semua->count(), 'status' => '', 'label' => "Dokumen\nDitugaskan"],
+                ['jumlah' => $semua->where('status', 'diproses')->count(), 'status' => 'diproses', 'label' => "Menunggu\nPersetujuan"],
+                ['jumlah' => $semua->where('status', 'selesai')->count(), 'status' => 'selesai', 'label' => 'Persetujuan Selesai'],
             ],
             'permohonan' => $daftar['baris'],
             'totalPermohonan' => $daftar['total'],
@@ -64,11 +64,14 @@ class PembayaranController extends Controller
         $data = $request->validate([
             'paket_id' => ['required', 'integer', Rule::in([$id])],
             'keputusan' => ['required', Rule::in(['setuju', 'revisi', 'tolak'])],
-            'alasan_persetujuan' => ['nullable', 'string', 'max:2000'],
+            // Pesan untuk PPBJ wajib menyertai setiap keputusan (memo persetujuan maupun pengembalian)
+            'alasan_persetujuan' => ['required', 'string', 'max:2000'],
             // Persetujuan pembayaran = unggah memo persetujuan (Wadir 2 / PPK)
-            'memo_persetujuan' => ['required_if:keputusan,setuju', 'nullable', 'file', 'mimes:pdf,xlsx,jpg,jpeg', 'max:10240'],
+            'memo_persetujuan' => ['required_if:keputusan,setuju', 'nullable', 'array', 'max:10'],
+            'memo_persetujuan.*' => ['file', 'mimes:pdf,xlsx,jpg,jpeg', 'max:10240'],
         ], [
             'memo_persetujuan.required_if' => 'Memo persetujuan pembayaran wajib diunggah.',
+            'alasan_persetujuan.required' => 'Pesan untuk PPBJ wajib diisi.',
         ]);
 
         $catatan = trim((string) ($data['alasan_persetujuan'] ?? ''));
@@ -80,9 +83,10 @@ class PembayaranController extends Controller
         $tahapan = DataPembayaran::tahapan($this->prefixRute);
         $status = ['setuju' => 'Disetujui', 'revisi' => 'Revisi', 'tolak' => 'Ditolak'][$data['keputusan']];
 
-        $pathMemo = $status === 'Disetujui' ? \App\Support\Unggah::simpan($request->file('memo_persetujuan'), 'dokumen/memo-pembayaran') : null;
+        $daftarPath = $status === 'Disetujui' ? \App\Support\Unggah::simpanSemua($request, 'memo_persetujuan', 'dokumen/memo-pembayaran') : [];
+        $pathMemo = $daftarPath[0] ?? null;
 
-        $pesan = DB::transaction(function () use ($id, $tahapan, $status, $catatan, $pathMemo) {
+        $pesan = DB::transaction(function () use ($id, $tahapan, $status, $catatan, $pathMemo, $daftarPath) {
             $p = Alur::kunciPaket($id);
 
             if ($p->Status_pengadaan !== Alur::P_PERSETUJUAN_BAYAR) {
@@ -108,14 +112,16 @@ class PembayaranController extends Controller
             $bayar = $p->pembayaran()->where('Termin_ke', $termin)->first();
 
             if ($pathMemo) {
-                \App\Models\DokumenFile::create([
-                    'Id_pengajuan' => $p->Id_pengajuan,
-                    'Id_pengadaan' => $p->Id_pengadaan,
-                    'Id_pembayaran' => $bayar?->Id_pembayaran,
-                    'Tanggal_dokumen' => now()->toDateString(),
-                    'File_path' => $pathMemo,
-                    'Kategori_dokumen' => 'Memo ' . $tahapan,
-                ]);
+                foreach ($daftarPath as $pathMemo) {
+                    \App\Models\DokumenFile::create([
+                        'Id_pengajuan' => $p->Id_pengajuan,
+                        'Id_pengadaan' => $p->Id_pengadaan,
+                        'Id_pembayaran' => $bayar?->Id_pembayaran,
+                        'Tanggal_dokumen' => now()->toDateString(),
+                        'File_path' => $pathMemo,
+                        'Kategori_dokumen' => 'Memo ' . $tahapan,
+                    ]);
+                }
             }
 
             $p->loadMissing('pengajuan');

@@ -34,7 +34,6 @@
     // Kolom "Diterima oleh": [name, label, placeholder, kunci nilai tersimpan, wajib]
     $kolomPenerima = [
         ['nama_penerima',      'Nama *',              'Hendra Wijaya (petugas terpilih, belum disimpan)',      'nama',    true],
-        ['unit_bagian',        'Unit / Bagian *',     'Perlengkapan',                                          'unit',    true],
         ['tanggal_penerimaan', 'Tanggal Penerimaan *', 'Pilih tanggal penerimaan pada 2026',                   'tanggal', true],
         ['catatan',            'Catatan',             'Kondisi, jumlah diterima, dan selisih jika ada...',     'catatan', false],
     ];
@@ -52,7 +51,7 @@
 {{--
     Action: route('penerimaan.dokumentasi.store', $penerimaan['id']).
     Satu form multipart membungkus kedua kolom dan modal konfirmasi, sehingga isian, foto, dan lampiran terkirim bersamaan.
-    Field: penerimaan_id, nama_penerima, unit_bagian, tanggal_penerimaan, catatan, foto_barang[] (file gambar), hapus_foto[] (id foto),
+    Field: penerimaan_id, nama_penerima, tanggal_penerimaan, catatan, foto_barang[] (file gambar), hapus_foto[] (id foto),
     sertifikat_uji_fungsi (file pdf, opsional), dokumen_serah_terima (file pdf/jpg, wajib), hapus_lampiran[] (indeks lampiran).
     Validasi ulang di server: tipe dan ukuran berkas, tanggal pada 2026, dan nama/unit/tanggal wajib diisi.
     Pada status "selesai" tidak ada form sama sekali: halaman hanya menampilkan data tersimpan.
@@ -115,22 +114,6 @@
                     @endif
                 @endforeach
                 <!-- AKHIR LOOP: Isian penerima -->
-
-                <!-- Tanda tangan digital penerima (FR-24): digambar pada kanvas, dikirim sebagai gambar PNG (field tanda_tangan) -->
-                @if ($selesai)
-                    @if (! empty($penerimaan['tanda_tangan']))
-                        <p class="mb-2 mt-[18px] block text-[12px] font-medium leading-4 text-gray-800">Tanda Tangan Penerima</p>
-                        <img src="{{ $penerimaan['tanda_tangan'] }}" alt="Tanda tangan penerima" class="h-[110px] rounded-lg border border-gray-200 bg-white">
-                    @endif
-                @else
-                    <div class="mb-2 mt-[18px] flex items-center justify-between">
-                        <label for="kanvas-ttd" class="block text-[12px] font-medium leading-4 text-gray-800">Tanda Tangan Digital *</label>
-                        <button type="button" id="hapus-ttd" class="text-[11px] font-semibold text-tosca-400 hover:underline">Ulangi</button>
-                    </div>
-                    <canvas id="kanvas-ttd" width="520" height="140" class="h-[140px] w-full touch-none rounded-lg border border-dashed border-gray-300 bg-[#fafbfc]"></canvas>
-                    <input type="hidden" name="tanda_tangan" id="tanda_tangan">
-                    <p class="mt-1 text-[11px] text-gray-500">Tanda tangani di dalam kotak dengan mouse atau layar sentuh.</p>
-                @endif
 
                 <!-- Tombol kirim (hanya "dijalankan"): TIDAK langsung mengirim, melainkan membuka modal Konfirmasi Bukti Penerimaan -->
                 @unless ($selesai)
@@ -210,30 +193,15 @@
                     @endforeach
                     <!-- AKHIR LOOP: Lampiran pendukung -->
 
-                    @unless ($selesai)
-                        <!-- Sertifikat Uji Fungsi (Pihak Ketiga): unggahan opsional -->
-                        <li class="flex items-center gap-3 rounded-lg border border-dashed border-gray-300 bg-[#fafbfc] px-3 py-[10px]">
-                            <svg class="h-[18px] w-[18px] shrink-0 text-gray-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>
-                            <div class="min-w-0 flex-1">
-                                <p class="truncate text-[12px] font-bold leading-4">Sertifikat Uji Fungsi (Pihak Ketiga)</p>
-                                <p id="nama-sertifikat" class="truncate text-[11px] leading-4 text-gray-500">Unggah dokumen jika ada (.pdf)</p>
-                            </div>
-                            <label for="sertifikat_uji_fungsi" class="cursor-pointer rounded-md border border-gray-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-gray-900 transition hover:bg-gray-50">Pilih File</label>
-                            <input id="sertifikat_uji_fungsi" name="sertifikat_uji_fungsi" type="file" accept=".pdf" class="hidden">
-                        </li>
-                    @endunless
                 </ul>
 
                 @unless ($selesai)
                     <!-- Tempat input tersembunyi hapus_lampiran[] untuk lampiran tersimpan yang dihapus (diisi skrip) -->
                     <div id="hapus-lampiran-tersimpan"></div>
 
-                    <!-- Dokumen Serah Terima Penyedia/Vendor (wajib): kolom putus-putus yang membuka pemilih berkas -->
-                    <label for="dokumen_serah_terima" class="mb-2 mt-4 block text-[12px] font-medium leading-4 text-gray-700">Dokumen Serah Terima Penyedia/Vendor *</label>
-                    <label for="dokumen_serah_terima" id="area-serah-terima" class="flex h-[44px] cursor-pointer items-center rounded-lg border border-dashed border-gray-300 bg-[#fafbfc] px-4 text-[12px] text-gray-500 transition hover:border-tosca-400">
-                        <span id="nama-serah-terima" class="truncate">Pilih PDF/foto dokumen serah terima dari penyedia...</span>
-                    </label>
-                    <input id="dokumen_serah_terima" name="dokumen_serah_terima" type="file" accept=".pdf,.jpg,.jpeg,.png" required class="sr-only">
+                    <!-- Satu isian Dokumen Pendukung (wajib, bisa lebih dari satu file): serah terima, sertifikat uji fungsi, dll. -->
+                    <x-unggah-berkas class="mt-4" name="dokumen_pendukung" label="Dokumen Pendukung" wajib accept=".pdf,.jpg,.jpeg,.png"
+                                     judul="Klik atau tarik dokumen ke sini" petunjuk="Serah terima penyedia, sertifikat uji fungsi, dll. · PDF/JPG/PNG · Maks. 10 MB per berkas" />
                 @endunless
             </section>
         </div>
@@ -344,8 +312,6 @@
         const tampilkanNama = (idInput, idTeks, bawaan) => document.getElementById(idInput).addEventListener('change', (e) => {
             document.getElementById(idTeks).textContent = e.target.files.length ? e.target.files[0].name : bawaan;
         });
-        tampilkanNama('sertifikat_uji_fungsi', 'nama-sertifikat', 'Unggah dokumen jika ada (.pdf)');
-        tampilkanNama('dokumen_serah_terima', 'nama-serah-terima', 'Pilih PDF/foto dokumen serah terima dari penyedia...');
 
         // ===== Modal Konfirmasi Bukti Penerimaan =====
         const buka = () => { modal.classList.remove('hidden'); document.body.classList.add('overflow-hidden'); };
@@ -358,10 +324,9 @@
 
             const tanggal = form.tanggal_penerimaan.value;
             const jumlahLampiran = document.querySelectorAll('[data-lampiran]:not(.hidden)').length
-                + (form.sertifikat_uji_fungsi.files.length ? 1 : 0) + (form.dokumen_serah_terima.files.length ? 1 : 0);
+                + form.querySelector('[name="dokumen_pendukung[]"]').files.length;
 
             isi('nama', form.nama_penerima.value.trim());
-            isi('unit', form.unit_bagian.value.trim());
             isi('tanggal', tanggal ? new Date(tanggal + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
             isi('total_item', semuaFoto().length + ' foto, ' + jumlahLampiran + ' lampiran');
             buka();
@@ -388,36 +353,5 @@
 @endpush
 @endunless
 
-@unless ($selesai)
-@push('skrip')
-<script>
-    // Kanvas tanda tangan digital: hasil gambar disalin ke input tersembunyi "tanda_tangan" (data URL PNG)
-    (function () {
-        const kanvas = document.getElementById('kanvas-ttd');
-        if (!kanvas) return;
-        const ctx = kanvas.getContext('2d');
-        const isian = document.getElementById('tanda_tangan');
-        let menggambar = false, adaCoretan = false;
-        ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.strokeStyle = '#0f2f3a';
-        const posisi = (e) => {
-            const r = kanvas.getBoundingClientRect();
-            const t = e.touches ? e.touches[0] : e;
-            return [(t.clientX - r.left) * kanvas.width / r.width, (t.clientY - r.top) * kanvas.height / r.height];
-        };
-        const mulai = (e) => { e.preventDefault(); menggambar = true; ctx.beginPath(); ctx.moveTo(...posisi(e)); };
-        const gerak = (e) => { if (!menggambar) return; e.preventDefault(); ctx.lineTo(...posisi(e)); ctx.stroke(); adaCoretan = true; };
-        const selesai = () => { if (!menggambar) return; menggambar = false; if (adaCoretan) isian.value = kanvas.toDataURL('image/png'); };
-        ['mousedown', 'touchstart'].forEach((n) => kanvas.addEventListener(n, mulai));
-        ['mousemove', 'touchmove'].forEach((n) => kanvas.addEventListener(n, gerak));
-        ['mouseup', 'mouseleave', 'touchend'].forEach((n) => kanvas.addEventListener(n, selesai));
-        document.getElementById('hapus-ttd').addEventListener('click', () => {
-            ctx.clearRect(0, 0, kanvas.width, kanvas.height); isian.value = ''; adaCoretan = false;
-        });
-        document.getElementById('form-penerimaan').addEventListener('submit', (e) => {
-            if (!isian.value) { e.preventDefault(); alert('Tanda tangan digital penerima wajib diisi.'); }
-        });
-    })();
-</script>
-@endpush
-@endunless
+
 @endsection

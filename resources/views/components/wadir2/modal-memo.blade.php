@@ -6,8 +6,9 @@
 
     Props:
       action : alamat tujuan form. Kosong = belum ada route, pengiriman dicegah oleh skrip di bawah
+      pesan  : true = tampilkan isian pesan wajib (name="alasan_persetujuan") di bawah berkas memo
 --}}
-@props(['action' => ''])
+@props(['action' => '', 'pesan' => false, 'labelPesan' => 'Pesan untuk PPBJ'])
 
 <!-- ===================== MODAL MEMO PERSETUJUAN (disembunyikan secara default) ===================== -->
 <div id="modal-memo" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/20" role="dialog" aria-modal="true" aria-labelledby="judul-modal-memo">
@@ -34,22 +35,15 @@
                 Simpan berkas (mis. Storage::putFile), tandai permohonan MAK berstatus selesai, lalu tampilkan sebagai "Memo_Peretujuan.pdf" pada Keputusan Persetujuan.
             --}}
 
-            <!-- Zona unggah: garis putus-putus; mendukung tarik-dan-lepas (drag and drop) maupun pilih file -->
-            <div id="zona-memo" class="mt-4 rounded-xl border border-dashed border-tosca-600 bg-[#f7fbfb] px-[16px] pb-[14px] pt-[17px] text-center transition">
-                <svg class="mx-auto h-[22px] w-[22px] text-brand-800" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z" />
-                </svg>
-                <p class="mt-[7px] text-[13px] font-bold leading-5">Unggah Persetujuan</p>
-                <p class="mt-[7px] text-[10px] leading-4 text-gray-500">Tarik berkas atau pilih file &middot; PDF, XLSX, JPG &middot; Maks 10 MB</p>
+            <!-- Unggah memo (komponen standar, boleh lebih dari satu berkas) -->
+            <x-unggah-berkas class="mt-4" name="memo_persetujuan" judul="Unggah Memo Persetujuan" />
 
-                <!-- Kolom pilih berkas: input file asli disembunyikan, tampilannya diwakili kotak berisi nama berkas -->
-                <label for="memo_persetujuan" class="mt-[10px] block text-left text-[11px] font-semibold leading-4 text-gray-800">Berkas</label>
-                <label for="memo_persetujuan" class="mt-[2px] flex h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 text-left text-[12px] text-gray-800 transition hover:bg-gray-50 focus-within:ring-2 focus-within:ring-tosca-600/30">
-                    <svg class="h-3 w-3 shrink-0 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" /></svg>
-                    <span id="nama-berkas-memo" class="truncate">Pilih file untuk diunggah</span>
-                    <input id="memo_persetujuan" name="memo_persetujuan" type="file" accept=".pdf,.xlsx,.jpg,.jpeg" class="sr-only">
-                </label>
-            </div>
+            @if ($pesan)
+                <!-- Pesan yang akan ditampilkan kepada PPBJ bersama memo -->
+                <label for="pesan_memo" class="mt-4 block text-[12px] font-semibold text-gray-800">{{ $labelPesan }} <span class="text-[#e5484d]">*</span></label>
+                <textarea id="pesan_memo" name="alasan_persetujuan" rows="3" placeholder="Tulis pesan untuk PPBJ"
+                          class="mt-1.5 w-full rounded-lg border border-gray-200 p-3 text-[13px] outline-none focus:border-tosca-900">{{ old('alasan_persetujuan') }}</textarea>
+            @endif
 
             <!-- Pesan kesalahan validasi berkas: tersembunyi sampai ada berkas yang tidak valid atau belum dipilih -->
             <p id="galat-memo" class="mt-2 hidden items-center gap-1.5 rounded-md border border-[#f5c2c2] bg-[#fef2f2] px-2.5 py-[7px] text-[11px] font-semibold leading-4 text-[#e5484d]" role="alert">
@@ -70,74 +64,43 @@
     (function () {
         const modal = document.getElementById('modal-memo');
         const form = modal.closest('form');
-        const zona = document.getElementById('zona-memo');
-        const input = document.getElementById('memo_persetujuan');
-        const namaBerkas = document.getElementById('nama-berkas-memo');
+        const input = modal.querySelector('input[name="memo_persetujuan[]"]');
+        const pesan = document.getElementById('pesan_memo');
         const galat = document.getElementById('galat-memo');
         const teksGalat = document.getElementById('teks-galat-memo');
 
-        const EKSTENSI = ['pdf', 'xlsx', 'jpg', 'jpeg'];
-        const MAKS_BYTE = 10 * 1024 * 1024;
-        const TEKS_AWAL = 'Pilih file untuk diunggah';
-
-        const tampilkanGalat = (pesan) => { teksGalat.textContent = pesan; galat.classList.remove('hidden'); galat.classList.add('flex'); };
+        const tampilkanGalat = (teks) => { teksGalat.textContent = teks; galat.classList.remove('hidden'); galat.classList.add('flex'); };
         const sembunyikanGalat = () => { galat.classList.add('hidden'); galat.classList.remove('flex'); };
         const buka = () => { modal.classList.remove('hidden'); document.body.classList.add('overflow-hidden'); };
         const tutup = () => { modal.classList.add('hidden'); document.body.classList.remove('overflow-hidden'); sembunyikanGalat(); };
-
-        // Mengembalikan pesan kesalahan untuk berkas yang tidak valid, atau '' jika valid
-        const periksaBerkas = (berkas) => {
-            const ekstensi = berkas.name.split('.').pop().toLowerCase();
-            if (!EKSTENSI.includes(ekstensi)) return 'Format berkas harus PDF, XLSX, atau JPG.';
-            if (berkas.size > MAKS_BYTE) return 'Ukuran berkas maksimal 10 MB.';
-            return '';
-        };
-
-        // Menampilkan nama berkas terpilih; berkas tidak valid langsung dikosongkan
-        const perbaruiTampilan = () => {
-            sembunyikanGalat();
-            const berkas = input.files[0];
-            if (!berkas) { namaBerkas.textContent = TEKS_AWAL; return; }
-
-            const pesan = periksaBerkas(berkas);
-            if (pesan !== '') { input.value = ''; namaBerkas.textContent = TEKS_AWAL; tampilkanGalat(pesan); return; }
-            namaBerkas.textContent = berkas.name;
-        };
 
         // Tombol dengan data-buka-modal membuka modal; tombol X, Esc, atau klik di luar kotak menutupnya
         document.querySelectorAll('[data-buka-modal="modal-memo"]').forEach((el) => el.addEventListener('click', buka));
         modal.querySelectorAll('[data-tutup-modal]').forEach((el) => el.addEventListener('click', tutup));
         modal.addEventListener('click', (e) => { if (e.target === modal || e.target === modal.firstElementChild) tutup(); });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) tutup(); });
-
-        input.addEventListener('change', perbaruiTampilan);
-
-        // Tarik-dan-lepas: berkas yang dijatuhkan di zona dimasukkan ke input file asli
-        ['dragenter', 'dragover'].forEach((nama) => zona.addEventListener(nama, (e) => {
-            e.preventDefault();
-            zona.classList.add('bg-[#e8f3f5]');
-        }));
-        ['dragleave', 'drop'].forEach((nama) => zona.addEventListener(nama, (e) => {
-            e.preventDefault();
-            zona.classList.remove('bg-[#e8f3f5]');
-        }));
-        zona.addEventListener('drop', (e) => {
-            if (e.dataTransfer.files.length === 0) return;
-            input.files = e.dataTransfer.files;
-            perbaruiTampilan();
-        });
+        input.addEventListener('change', sembunyikanGalat);
 
         form.addEventListener('submit', (e) => {
             // Berkas memo wajib dipilih sebelum form dikirim
-            if (!input.files[0]) {
+            if (!input.files.length) {
                 e.preventDefault();
+                e.stopImmediatePropagation();
                 tampilkanGalat('Berkas memo wajib dipilih.');
+                return;
+            }
+            if (pesan && !pesan.value.trim()) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                tampilkanGalat('Pesan untuk PPBJ wajib diisi.');
+                pesan.focus();
                 return;
             }
 
             // Field Form Alokasi Anggaran yang masih kosong: tutup modal agar pesan validasi browser terlihat
             if (!form.checkValidity()) {
                 e.preventDefault();
+                e.stopImmediatePropagation();
                 tutup();
                 form.reportValidity();
                 return;

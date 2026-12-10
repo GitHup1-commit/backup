@@ -156,7 +156,7 @@
 <div class="mt-6 flex flex-wrap gap-[17px]">
     <!-- "Lacak Pengajuan" membuka modal Alur Perjalanan Pengadaan (diatur oleh JavaScript di bagian bawah halaman) -->
     <button type="button" data-buka-modal="modal-tracking"
-            class="h-10 rounded-lg bg-tosca-900 px-5 text-[14px] font-semibold text-white transition hover:bg-tosca-800">Lacak Pengajuan</button>
+            class="h-10 rounded-lg bg-tosca-900 px-5 text-[14px] font-semibold text-white transition hover:bg-tosca-800">Lacak Paket Pengadaan</button>
 
     <!-- "Revisi Pengajuan" menuju formulir revisi -->
     @if (in_array($permohonan['status'] ?? '', ['Draft', 'Revisi', 'Ditolak'], true))
@@ -173,6 +173,14 @@
         <div class="w-full max-w-[665px] rounded-2xl border border-gray-200 bg-white px-[23px] pb-[14px] pt-[21px] shadow-xl">
 
             <h2 id="judul-modal-tracking" class="text-center text-[18px] font-bold leading-6">Alur Perjalanan Pengadaan</h2>
+            @if ($paketTracking)
+                <p class="mt-1 text-center text-[12px] text-gray-500">Paket {{ $paketTracking['kode'] }} · {{ $paketTracking['jenis'] }} · posisi: <span class="font-semibold text-tosca-900">{{ $paketTracking['posisi'] }}</span></p>
+            @endif
+
+            <!-- Langkah tracking: permohonan ini -> pilih MAK -> pilih paket pengadaan -->
+            <div class="mt-4">
+                <x-pilih-paket-tracking :pilihan="$pilihanPaket" :paket-aktif="$paketTracking['id'] ?? null" :tambahan="['lacak' => 1]" />
+            </div>
 
             {{--
                 Timeline vertikal. Setiap langkah punya state dari backend:
@@ -249,7 +257,8 @@
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) tutup(); });
 
         // Tautan langsung: halaman dibuka dengan modal terbuka jika alamatnya berakhiran #lacak
-        if (location.hash === '#lacak') buka();
+        // Setelah memilih MAK/paket (?lacak=1), modal dibuka kembali otomatis
+        if (location.hash === '#lacak' || new URLSearchParams(location.search).has('lacak')) buka();
     })();
 </script>
 @endpush

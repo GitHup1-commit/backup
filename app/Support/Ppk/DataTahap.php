@@ -123,7 +123,7 @@ class DataTahap
                 ? 'Barang diterima pada ' . Format::tanggal($p->penerimaan->Tanggal_terima, 'd F Y') . '.'
                 : 'Barang belum diterima.',
             'dokumen' => $p->dokumen
-                ->whereIn('Kategori_dokumen', ['Surat Kontrak', 'SPK', 'Surat Pesanan', 'Dokumen Resmi', 'Dokumen Vendor'])
+                ->whereIn('Kategori_dokumen', ['Surat Kontrak', 'SPK', 'Surat Pesanan', 'Kwitansi', 'Dokumen Resmi', 'Dokumen Vendor'])
                 ->sortByDesc('Id_dokumen')
                 ->map(fn ($d) => Format::berkas($d))->values()->all(),
         ];

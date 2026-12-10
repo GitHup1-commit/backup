@@ -29,20 +29,7 @@
 <!-- ===================== GRID KARTU RINGKASAN (2 kolom lebar: Menunggu Pembayaran, Pembayaran selesai) ===================== -->
 <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
     @foreach ($ringkasan as $kartu)
-        <!-- Satu kartu statistik: angka besar dan label di tengah, gelombang tosca di kiri atas dan kanan bawah -->
-        <div class="relative flex h-[90px] items-center justify-center gap-[50px] overflow-hidden rounded-xl border border-gray-100 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-            <p class="relative z-10 text-[48px] font-bold leading-none">{{ $kartu['jumlah'] }}</p>
-            <p class="relative z-10 w-[110px] whitespace-pre-line text-[16px] font-medium leading-[20px] text-gray-600">{{ $kartu['label'] }}</p>
-
-            <!-- Hiasan gelombang tosca di pojok kiri atas kartu (murni dekorasi) -->
-            <svg class="pointer-events-none absolute left-0 top-0 h-[40px] w-[150px]" viewBox="0 0 150 40" preserveAspectRatio="none" fill="none" aria-hidden="true">
-                <path d="M0 0 H150 C100 6 50 8 0 40 Z" fill="#57818d"/>
-            </svg>
-            <!-- Hiasan gelombang tosca di pojok kanan bawah kartu (murni dekorasi) -->
-            <svg class="pointer-events-none absolute bottom-0 right-0 h-[48px] w-[190px]" viewBox="0 0 190 48" preserveAspectRatio="none" fill="none" aria-hidden="true">
-                <path d="M0 48 C60 44 130 36 190 0 L190 48 Z" fill="#57818d"/>
-            </svg>
-        </div>
+        <x-kartu-statistik :jumlah="$kartu['jumlah']" :label="$kartu['label']" :status="$kartu['status'] ?? null" :url="$kartu['url'] ?? null" />
     @endforeach
 </section>
 

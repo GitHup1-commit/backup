@@ -55,15 +55,18 @@ class AlurPengadaanTest extends TestCase
                 'aksi' => 'kirim',
                 'nomor_surat' => $nomor,
                 'judul_pengadaan' => 'Pengadaan Komputer Lab',
-                'asal_unit' => 'Jurusan Teknik Informatika dan Komputer',
+
                 'alasan_kebutuhan' => 'Peremajaan komputer laboratorium.',
                 'nilai_anggaran' => $nominal,
-                'rab' => $this->pdf('rab.pdf'),
-                'kak' => $this->pdf('kak.pdf'),
-                'spesifikasi' => $this->pdf('spek.pdf'),
+                'dokumen_spesifikasi' => [$this->pdf('rab.pdf'), $this->pdf('spek teknis.pdf')],
             ])->assertRedirect();
 
-        return PengajuanSurat::where('No_surat', $nomor)->firstOrFail();
+        $p = PengajuanSurat::where('No_surat', $nomor)->firstOrFail();
+        // Asal unit otomatis dari akun; satu isian Dokumen Spesifikasi berisi 2 file
+        $this->assertSame($this->akun('uji.userunit@example.test')->unit?->Nama_unit ?? $this->akun('uji.userunit@example.test')->Asal_unit, $p->Asal_surat);
+        $this->assertSame(2, $p->dokumen()->where('Kategori_dokumen', 'Spesifikasi')->count());
+
+        return $p;
     }
 
     /** Kunjungi seluruh halaman GET untuk semua role dan pastikan tidak ada galat server (render view pada setiap keadaan). */
@@ -74,15 +77,15 @@ class AlurPengadaanTest extends TestCase
         $idBayar = Pembayaran::max('Id_pembayaran');
 
         $halaman = [
-            'uji.userunit@example.test' => ['unit.dashboard', 'unit.permohonan.index', 'unit.permohonan.create', 'unit.tracking.index', 'unit.dokumen.index', 'unit.notifikasi.index', 'unit.profil.show',
-                ['unit.permohonan.show', $idPengajuan], ['unit.tracking.index', $idPengajuan]],
+            'uji.userunit@example.test' => ['unit.dashboard', 'unit.permohonan.index', 'unit.permohonan.create', 'unit.notifikasi.index', 'unit.profil.show',
+                ['unit.permohonan.show', $idPengajuan]],
             'uji.wadir2@example.test' => ['wadir2.dashboard', 'wadir2.mak.index', 'wadir2.pembayaran.index', 'wadir2.notifikasi.index', 'wadir2.profil.show',
                 ['wadir2.permohonan.show', $idPengajuan], ['wadir2.mak.show', $idPengajuan], ['wadir2.pembayaran.show', $idPaket]],
             'uji.ppk2@example.test' => ['ppk.dashboard', 'ppk.mak.index', 'ppk.pengadaan.index', 'ppk.pembayaran.index', 'ppk.tracking.index', 'ppk.notifikasi.index', 'ppk.profil.show',
                 ['ppk.permohonan.show', $idPengajuan], ['ppk.mak.show', $idPengajuan], ['ppk.pengadaan.show', $idPaket], ['ppk.pembayaran.show', $idPaket], ['ppk.tracking.show', $idPengajuan]],
             'uji.perencanaan@example.test' => ['perencanaan.dashboard', 'perencanaan.notifikasi.index', 'perencanaan.profil.show',
                 ['perencanaan.permohonan.show', $idPengajuan], ['perencanaan.split-mak.show', $idPengajuan]],
-            'uji.ppbj@example.test' => ['ppbj.dashboard', 'ppbj.kontrak.index', 'ppbj.pembayaran.index', 'ppbj.notifikasi.index', 'ppbj.profil.show',
+            'uji.ppbj@example.test' => ['ppbj.dashboard', 'ppbj.pengadaan.index', 'ppbj.kontrak.index', 'ppbj.pembayaran.index', 'ppbj.notifikasi.index', 'ppbj.profil.show',
                 ['ppbj.pengadaan.show', $idPaket], ['ppbj.permohonan.show', $idPaket], ['ppbj.kontrak.show', $idPaket], ['ppbj.kontrak.edit', $idPaket], ['ppbj.kontrak.penerimaan', $idPaket], ['ppbj.pembayaran.show', $idPaket]],
             'uji.pp@example.test' => ['pp.dashboard', 'pp.notifikasi.index', 'pp.profil.show', ['pp.pengadaan.show', $idPaket]],
             'uji.perlengkapan@example.test' => ['penerimaan.dashboard', 'penerimaan.notifikasi.index', 'penerimaan.profil.show', ['penerimaan.dokumentasi.show', $idPaket]],
@@ -121,7 +124,7 @@ class AlurPengadaanTest extends TestCase
     {
         foreach (['wadir2' => 'uji.wadir2@example.test', 'ppk' => 'uji.ppk@example.test'] as $prefix => $email) {
             $this->actingAs($this->akun($email))
-                ->post(route($prefix . '.permohonan.keputusan', $p->Id_pengajuan), ['permohonan_id' => $p->Id_pengajuan, 'keputusan' => 'setuju'])
+                ->post(route($prefix . '.permohonan.keputusan', $p->Id_pengajuan), ['permohonan_id' => $p->Id_pengajuan, 'keputusan' => 'setuju', 'alasan_persetujuan' => 'Dokumen lengkap dan sesuai.'])
                 ->assertRedirect(route($prefix . '.dashboard'));
         }
     }
@@ -148,111 +151,129 @@ class AlurPengadaanTest extends TestCase
 
         // 2. Persetujuan paralel: satu pihak belum cukup
         $this->actingAs($this->akun('uji.wadir2@example.test'))
-            ->post(route('wadir2.permohonan.keputusan', $pengajuan->Id_pengajuan), ['permohonan_id' => $pengajuan->Id_pengajuan, 'keputusan' => 'setuju']);
+            ->post(route('wadir2.permohonan.keputusan', $pengajuan->Id_pengajuan), ['permohonan_id' => $pengajuan->Id_pengajuan, 'keputusan' => 'setuju', 'alasan_persetujuan' => 'Dokumen lengkap dan sesuai.']);
         $this->assertSame(Alur::MENUNGGU, $pengajuan->fresh()->Status_surat);
         $this->actingAs($this->akun('uji.ppk@example.test'))
-            ->post(route('ppk.permohonan.keputusan', $pengajuan->Id_pengajuan), ['permohonan_id' => $pengajuan->Id_pengajuan, 'keputusan' => 'setuju']);
+            ->post(route('ppk.permohonan.keputusan', $pengajuan->Id_pengajuan), ['permohonan_id' => $pengajuan->Id_pengajuan, 'keputusan' => 'setuju', 'alasan_persetujuan' => 'Dokumen lengkap dan sesuai.']);
         $this->assertSame(Alur::DISETUJUI_AWAL, $pengajuan->fresh()->Status_surat);
         $this->kunjungiSemuaHalaman('disetujui-awal');
 
-        // 3. Perencanaan split MAK (2 jenis anggaran) lalu menetapkan
+        // 3. Perencanaan memilih 2 MAK (tanpa nominal), lalu menetapkan
         $perencanaan = $this->akun('uji.perencanaan@example.test');
         [$mak1, $mak2] = Mak::orderBy('Id_MAK')->take(2)->pluck('Id_MAK')->all();
-        $this->actingAs($perencanaan)->get(route('perencanaan.split-mak.show', $pengajuan->Id_pengajuan))->assertOk();
-        $this->actingAs($perencanaan)->post(route('perencanaan.split-mak.store', $pengajuan->Id_pengajuan), [
-            'nominal' => ['250.000.000', '50.000.000'],
-            'mak_alokasi' => [$mak1, $mak2],
-        ])->assertRedirect();
+        $this->actingAs($perencanaan)->get(route('perencanaan.split-mak.show', $pengajuan->Id_pengajuan))->assertOk()->assertDontSee('Jumlah Nominal');
+        $this->actingAs($perencanaan)->post(route('perencanaan.split-mak.store', $pengajuan->Id_pengajuan), ['mak_alokasi' => [$mak1, $mak1]])
+            ->assertSessionHasErrors('mak_alokasi.0');
+        $this->actingAs($perencanaan)->post(route('perencanaan.split-mak.store', $pengajuan->Id_pengajuan), ['mak_alokasi' => [$mak1, $mak2]])->assertRedirect();
+        $this->assertNull($pengajuan->alokasiMak()->first()->Nominal_alokasi);
         $this->actingAs($perencanaan)->post(route('perencanaan.permohonan.keputusan', $pengajuan->Id_pengajuan), [
-            'permohonan_id' => $pengajuan->Id_pengajuan, 'keputusan' => 'setuju',
+            'permohonan_id' => $pengajuan->Id_pengajuan,
         ])->assertRedirect();
         $this->assertSame(Alur::MENUNGGU_MEMO, $pengajuan->fresh()->Status_surat);
         $this->kunjungiSemuaHalaman('menunggu-memo');
 
-        // 4. Memo Wadir 2 & PPK -> otomatis diteruskan ke PPBJ (FR-15)
+        // 4. Memo Wadir 2 & PPK (boleh lebih dari satu berkas) -> otomatis diteruskan ke PPBJ (FR-15)
         foreach (['wadir2' => 'uji.wadir2@example.test', 'ppk' => 'uji.ppk@example.test'] as $prefix => $email) {
-            $this->actingAs($this->akun($email))->get(route($prefix . '.mak.show', $pengajuan->Id_pengajuan))->assertOk()->assertSee('Terbitkan Memo');
+            $this->actingAs($this->akun($email))->get(route($prefix . '.mak.show', $pengajuan->Id_pengajuan))->assertOk()->assertSee('Terbitkan Memo')->assertSee('Nilai Anggaran Permohonan');
             $this->actingAs($this->akun($email))->post(route($prefix . '.mak.memo', $pengajuan->Id_pengajuan), [
-                'memo_persetujuan' => $this->pdf('memo.pdf'),
+                'memo_persetujuan' => [$this->pdf('memo.pdf'), $this->pdf('lampiran memo.pdf')],
             ])->assertRedirect();
         }
         $this->assertSame(Alur::DIPROSES_PPBJ, $pengajuan->fresh()->Status_surat);
 
-        // 5. PPBJ membentuk paket dari alokasi pertama (FR-16), lalu metode + PP/PPK (FR-17)
+        // 5. PPBJ (menu Pengadaan) membagi anggaran permohonan Rp300 jt ke paket per MAK (FR-16)
         $ppbj = $this->akun('uji.ppbj@example.test');
-        $this->actingAs($ppbj)->get(route('ppbj.dashboard'))->assertOk()->assertSee($pengajuan->No_surat);
+        $this->actingAs($ppbj)->get(route('ppbj.pengadaan.index'))->assertOk()->assertSee($pengajuan->No_surat)->assertSee('Penentuan Paket Pengadaan');
         $alokasi = $pengajuan->alokasiMak()->orderBy('Urutan_alokasi')->get();
         $this->actingAs($ppbj)->post(route('ppbj.paket.store'), [
-            'id_alokasi' => $alokasi[0]->Id_alokasi, 'jenis_pengadaan' => 'Barang', 'nominal' => '250.000.000',
+            'id_alokasi' => $alokasi[0]->Id_alokasi, 'jenis_pengadaan' => 'Barang', 'nominal' => '240.000.000',
         ])->assertRedirect();
         $paket = Pengadaan::where('Id_alokasi', $alokasi[0]->Id_alokasi)->firstOrFail();
         $this->assertSame(Alur::P_DRAFT, $paket->Status_pengadaan);
+        // Ringkasan alokasi memakai nilai permohonan (input User): sisa Rp60 jt untuk MAK kedua
+        $this->actingAs($ppbj)->get(route('ppbj.paket.split', $alokasi[1]->Id_alokasi))->assertOk()->assertSee('Rp 300.000.000')->assertSee('Rp 60.000.000');
+        $this->actingAs($ppbj)->post(route('ppbj.paket.split.simpan', $alokasi[1]->Id_alokasi), ['paket' => [
+            ['jenis' => 'Barang', 'nominal' => '50.000.000'], ['jenis' => 'Jasa', 'nominal' => '20.000.000'],
+        ]])->assertSessionHasErrors('paket');
+        $this->actingAs($ppbj)->post(route('ppbj.paket.split.simpan', $alokasi[1]->Id_alokasi), ['paket' => [
+            ['jenis' => 'Barang', 'nominal' => '50.000.000'], ['jenis' => 'Jasa', 'nominal' => '10.000.000'],
+        ]])->assertRedirect(route('ppbj.paket.split', $alokasi[1]->Id_alokasi));
+        [$paketPp, $paketLangsung] = Pengadaan::where('Id_alokasi', $alokasi[1]->Id_alokasi)->orderBy('Id_pengadaan')->get()->all();
+        $this->actingAs($ppbj)->get(route('ppbj.pengadaan.index', ['status' => 'sudah']))->assertOk()->assertSee('BERPAKET');
         $this->kunjungiSemuaHalaman('paket-draf');
 
         $pp = $this->akun('uji.pp@example.test');
         $ppk = $this->akun('uji.ppk2@example.test');
-        // Routing otomatis: > Rp200 jt -> Direviu PPK
+        // Paket A Rp240 jt (> Rp200 jt) -> Direviu PPK. Tidak ada isian anggaran akhir; dokumen boleh lebih dari satu
+        $this->actingAs($ppbj)->get(route('ppbj.pengadaan.show', $paket->Id_pengadaan))->assertOk()->assertDontSee('Anggaran Akhir');
         $isianPaket = [
-            'aksi' => 'kirim', 'jenis_pengadaan' => 'Barang',
-            'anggaran_akhir' => '240.000.000', 'vendor' => 'PT Uji Sejahtera', 'id_ppk' => $ppk->Id_user, 'id_pp' => $pp->Id_user,
-            'dokumen_resmi' => $this->pdf('dokumen-resmi.pdf'),
+            'aksi' => 'kirim', 'metode_pengadaan' => 'Tender', 'vendor' => 'PT Uji Sejahtera', 'id_ppk' => $ppk->Id_user,
+            'dokumen_resmi' => [$this->pdf('dokumen-resmi.pdf'), $this->pdf('HPS.pdf')],
         ];
+        $this->actingAs($ppbj)->post(route('ppbj.pengadaan.update', $paket->Id_pengadaan), ['metode_pengadaan' => ''] + $isianPaket)->assertSessionHasErrors('metode_pengadaan');
         $this->actingAs($ppbj)->post(route('ppbj.pengadaan.update', $paket->Id_pengadaan), $isianPaket)->assertRedirect(route('ppbj.dashboard'));
         $this->assertSame(Alur::P_REVIEW_PPK, $paket->fresh()->Status_pengadaan);
-        $this->assertFalse(\App\Models\PenugasanPP::where('Id_pengadaan', $paket->Id_pengadaan)->exists(), 'PP tidak dipakai untuk nilai > Rp200 juta');
-        $this->assertSame('Tender', $paket->fresh()->Metode_pengadaan);
-        // Nama file asli tetap utuh
-        $this->assertSame('dokumen-resmi.pdf', basename(\App\Models\DokumenFile::where('Id_pengadaan', $paket->Id_pengadaan)->latest('Id_dokumen')->value('File_path')));
+        $this->assertSame(2, \App\Models\DokumenFile::where('Id_pengadaan', $paket->Id_pengadaan)->where('Kategori_dokumen', 'Dokumen Resmi')->count());
+        $this->assertSame('dokumen-resmi.pdf', basename(\App\Models\DokumenFile::where('Id_pengadaan', $paket->Id_pengadaan)->orderBy('Id_dokumen')->value('File_path')));
         $this->assertSame('Langsung', \App\Support\MetodePengadaan::routing(49_999_999));
         $this->assertSame('PP', \App\Support\MetodePengadaan::routing(50_000_000));
         $this->assertSame('PP', \App\Support\MetodePengadaan::routing(200_000_000));
         $this->assertSame('PPK', \App\Support\MetodePengadaan::routing(200_000_001));
-        $this->assertSame('Seleksi', \App\Support\MetodePengadaan::tentukan(150_000_000, 'Jasa Konsultansi'));
         $this->kunjungiSemuaHalaman('review-ppk');
 
-        // 6. PPK (bukan yang ditugaskan tidak bisa) mengembalikan -> PPBJ menurunkan nilai ke Rp190 jt -> routing PP
+        // 6. PPK (hanya yang ditugaskan) mengembalikan -> PPBJ kirim ulang -> PPK menyetujui
         $this->actingAs($this->akun('uji.ppk@example.test'))->get(route('ppk.pengadaan.show', $paket->Id_pengadaan))->assertNotFound();
         $this->actingAs($ppk)->post(route('ppk.pengadaan.kembalikan', $paket->Id_pengadaan), ['catatan_perbaikan' => 'Lengkapi garansi.'])->assertRedirect();
         $this->assertSame(Alur::P_REVISI, $paket->fresh()->Status_pengadaan);
         $this->kunjungiSemuaHalaman('revisi-paket');
-        $this->actingAs($ppbj)->get(route('ppbj.pengadaan.show', $paket->Id_pengadaan))->assertOk()->assertSee('Lengkapi garansi.')->assertSee('Routing Pengadaan');
-
+        $this->actingAs($ppbj)->get(route('ppbj.pengadaan.show', $paket->Id_pengadaan))->assertOk()->assertSee('Lengkapi garansi.')->assertSee('paket wajib direviu PPK');
         unset($isianPaket['dokumen_resmi']);
-        $isianPaket['anggaran_akhir'] = '190.000.000';
-        // Rp50-200 jt wajib PP
-        $this->actingAs($ppbj)->post(route('ppbj.pengadaan.update', $paket->Id_pengadaan), ['id_pp' => ''] + $isianPaket)->assertSessionHasErrors('id_pp');
         $this->actingAs($ppbj)->post(route('ppbj.pengadaan.update', $paket->Id_pengadaan), $isianPaket)->assertRedirect();
         $this->assertSame(2, $paket->fresh()->Versi_pengadaan);
-        $this->assertSame(Alur::P_REVIEW_PP, $paket->fresh()->Status_pengadaan);
-        $this->assertSame('Pengadaan Langsung', $paket->fresh()->Metode_pengadaan);
-        $this->kunjungiSemuaHalaman('review-pp');
-
-        // PP meninjau: catatan, kembalikan (revisi), lalu setujui -> langsung ke tahap kontrak (tanpa PPK)
-        $this->actingAs($pp)->get(route('pp.pengadaan.show', $paket->Id_pengadaan))->assertOk()->assertSee('Konfirmasi Review');
-        $this->actingAs($pp)->post(route('pp.pengadaan.catatan', $paket->Id_pengadaan), ['catatan' => 'Spesifikasi sudah sesuai.'])->assertRedirect();
-        $this->assertSame(Alur::P_REVIEW_PP, $paket->fresh()->Status_pengadaan);
-        $this->actingAs($pp)->post(route('pp.pengadaan.catatan', $paket->Id_pengadaan), ['catatan' => 'Tambahkan brosur.', 'kembalikan' => '1'])->assertRedirect();
-        $this->assertSame(Alur::P_REVISI, $paket->fresh()->Status_pengadaan);
-        $this->actingAs($ppbj)->get(route('ppbj.pengadaan.show', $paket->Id_pengadaan))->assertOk()->assertSee('Tambahkan brosur.');
-        $this->actingAs($ppbj)->post(route('ppbj.pengadaan.update', $paket->Id_pengadaan), $isianPaket)->assertRedirect();
-        $this->actingAs($pp)->post(route('pp.pengadaan.konfirmasi', $paket->Id_pengadaan))->assertRedirect();
+        $this->actingAs($ppk)->post(route('ppk.pengadaan.konfirmasi', $paket->Id_pengadaan))->assertRedirect();
         $this->assertSame(Alur::P_KONTRAK, $paket->fresh()->Status_pengadaan);
+
+        // Paket B Rp50 jt -> Direviu PP (PP ditunjuk otomatis): catatan, kembalikan, lalu setujui -> kontrak
+        $isianPp = ['aksi' => 'kirim', 'metode_pengadaan' => 'Pengadaan Langsung', 'vendor' => 'CV Mitra', 'id_ppk' => $ppk->Id_user, 'dokumen_resmi' => [$this->pdf('spk-b.pdf')]];
+        $this->actingAs($ppbj)->post(route('ppbj.pengadaan.update', $paketPp->Id_pengadaan), $isianPp)->assertRedirect();
+        $this->assertSame(Alur::P_REVIEW_PP, $paketPp->fresh()->Status_pengadaan);
+        $this->assertSame($pp->Id_user, $paketPp->fresh()->penugasanPP?->Id_user_pp);
+        $this->actingAs($ppbj)->get(route('ppbj.dashboard'))->assertOk()->assertSee('Review di PP');
+        $this->kunjungiSemuaHalaman('review-pp');
+        $this->actingAs($pp)->get(route('pp.pengadaan.show', $paketPp->Id_pengadaan))->assertOk()->assertSee('Konfirmasi Review');
+        $this->actingAs($pp)->post(route('pp.pengadaan.catatan', $paketPp->Id_pengadaan), ['catatan' => 'Spesifikasi sudah sesuai.'])->assertRedirect();
+        $this->actingAs($pp)->post(route('pp.pengadaan.catatan', $paketPp->Id_pengadaan), ['catatan' => 'Tambahkan brosur.', 'kembalikan' => '1'])->assertRedirect();
+        $this->assertSame(Alur::P_REVISI, $paketPp->fresh()->Status_pengadaan);
+        unset($isianPp['dokumen_resmi']);
+        $this->actingAs($ppbj)->post(route('ppbj.pengadaan.update', $paketPp->Id_pengadaan), $isianPp)->assertRedirect();
+        $this->actingAs($pp)->post(route('pp.pengadaan.konfirmasi', $paketPp->Id_pengadaan))->assertRedirect();
+        $this->assertSame(Alur::P_KONTRAK, $paketPp->fresh()->Status_pengadaan);
+
+        // Paket C Rp10 jt (< Rp50 jt) -> Pengadaan Langsung tanpa reviu
+        $this->actingAs($ppbj)->post(route('ppbj.pengadaan.update', $paketLangsung->Id_pengadaan), [
+            'aksi' => 'kirim', 'metode_pengadaan' => 'Pengadaan Langsung', 'vendor' => 'CV Kecil', 'id_ppk' => $ppk->Id_user, 'dokumen_resmi' => [$this->pdf('spk.pdf')],
+        ])->assertRedirect();
+        $this->assertSame(Alur::P_KONTRAK, $paketLangsung->fresh()->Status_pengadaan);
+        $paket2 = $paketLangsung;
         $this->kunjungiSemuaHalaman('kontrak');
 
-        // 7. Kontrak/SPK + jadwal termin & pengingat (FR-19, FR-20)
-        $this->actingAs($ppbj)->get(route('ppbj.kontrak.edit', $paket->Id_pengadaan))->assertOk();
+        // 7. Kontrak/SPK: tanpa isian nilai & status (otomatis), jenis Kwitansi, termin bebas (FR-19, FR-20)
+        $this->actingAs($ppbj)->get(route('ppbj.kontrak.edit', $paket->Id_pengadaan))->assertOk()->assertSee('Kwitansi')->assertDontSee('name="nilai"', false);
         $this->actingAs($ppbj)->post(route('ppbj.kontrak.update', $paket->Id_pengadaan), [
-            'dokumen_resmi' => $this->pdf('kontrak.pdf'), 'nomor_dokumen' => 'KTR/UJI/001', 'jenis_dokumen' => 'Surat Kontrak',
-            'nilai' => '190.000.000', 'status' => 'Kontrak Terbit',
-            'tanggal_terbit' => now()->toDateString(), 'tanggal_mulai' => now()->toDateString(),
+            'dokumen_resmi' => [$this->pdf('kontrak.pdf')], 'nomor_dokumen' => 'KTR/UJI/001', 'jenis_dokumen' => 'Kwitansi',
+            'tanggal_terbit' => now()->toDateString(),
             'target_pengiriman' => now()->addDays(2)->toDateString(), 'tanggal_pengingat' => now()->toDateString(),
-            'jumlah_termin' => '2',
-            'termin_1_nominal' => '100.000.000', 'termin_1_tanggal' => now()->addDays(10)->toDateString(),
-            'termin_2_nominal' => '90.000.000', 'termin_2_tanggal' => now()->addDays(20)->toDateString(),
+            'termin' => [
+                ['nominal' => '140.000.000', 'tanggal' => now()->addDays(10)->toDateString()],
+                ['nominal' => '100.000.000', 'tanggal' => now()->addDays(20)->toDateString()],
+            ],
         ])->assertRedirect(route('ppbj.kontrak.show', $paket->Id_pengadaan));
+        $this->assertSame('Kontrak Terbit', $paket->fresh()->Status_kontrak);
         $paket->refresh();
         $this->assertSame(Alur::P_PENGIRIMAN, $paket->Status_pengadaan);
         $this->assertSame(2, $paket->terminPengadaan()->count());
+        // Nomor pengadaan berurut otomatis (angka)
+        $this->assertMatchesRegularExpression('/^\d{4}$/', (string) $paket->Nomor_pengadaan);
         $this->kunjungiSemuaHalaman('pengiriman');
 
         // 8. Pengingat H-2 (FR-21): target pengiriman 2 hari lagi -> notifikasi Reminder ke PPBJ, PPK, Keuangan
@@ -262,14 +283,14 @@ class AlurPengadaanTest extends TestCase
 
         // 9. Penerimaan barang + foto + tanda tangan digital (FR-22..24)
         $perlengkapan = $this->akun('uji.perlengkapan@example.test');
-        $this->actingAs($perlengkapan)->get(route('penerimaan.dokumentasi.show', $paket->Id_pengadaan))->assertOk()->assertSee('Tanda Tangan Digital');
+        $this->actingAs($perlengkapan)->get(route('penerimaan.dokumentasi.show', $paket->Id_pengadaan))->assertOk()->assertSee('Dokumen Pendukung')->assertDontSee('Tanda Tangan Digital');
         $this->actingAs($perlengkapan)->post(route('penerimaan.dokumentasi.store', $paket->Id_pengadaan), [
-            'nama_penerima' => 'Petugas Gudang', 'unit_bagian' => 'Perlengkapan', 'tanggal_penerimaan' => now()->toDateString(),
+            'nama_penerima' => 'Petugas Gudang', 'tanggal_penerimaan' => now()->toDateString(),
             'catatan' => 'Lengkap', 'foto_barang' => [UploadedFile::fake()->image('foto1.jpg')],
-            'dokumen_serah_terima' => $this->pdf('bast.pdf'), 'tanda_tangan' => $this->ttd(),
+            'dokumen_pendukung' => [$this->pdf('bast.pdf'), $this->pdf('sertifikat uji.pdf')],
         ])->assertRedirect();
         $this->assertSame(Alur::P_DITERIMA, $paket->fresh()->Status_pengadaan);
-        $this->assertNotNull($paket->penerimaan()->first()->Tanda_tangan);
+        $this->assertSame(2, $paket->dokumen()->where('Kategori_dokumen', 'Dokumen Pendukung')->count());
         $this->kunjungiSemuaHalaman('diterima');
 
         // 10. Dua termin pembayaran: dokumen -> persetujuan paralel (FR-25) -> legal (FR-26) -> perintah (FR-27) -> Keuangan (FR-28/29)
@@ -277,10 +298,11 @@ class AlurPengadaanTest extends TestCase
         $keuangan = $this->akun('uji.keuangan@example.test');
 
         foreach ([1, 2] as $termin) {
+            // Tanpa berkas -> ditolak; dokumen ikut terkirim bersama tombol Kirim (tanpa tombol simpan terpisah)
+            $this->actingAs($ppbj)->post(route('ppbj.pembayaran.kirim', $paket->Id_pengadaan))->assertSessionHasErrors('dokumen_pembayaran');
             $this->actingAs($ppbj)->post(route('ppbj.pembayaran.kirim', $paket->Id_pengadaan), [
-                'aksi' => 'unggah', 'jenis_dokumen' => 'Invoice', 'dokumen_pembayaran' => $this->pdf("invoice-{$termin}.pdf"),
+                'dokumen_pembayaran' => [$this->pdf("invoice-{$termin}.pdf"), $this->pdf("kuitansi-{$termin}.pdf")],
             ])->assertRedirect();
-            $this->actingAs($ppbj)->post(route('ppbj.pembayaran.kirim', $paket->Id_pengadaan))->assertRedirect();
             $this->assertSame(Alur::P_PERSETUJUAN_BAYAR, $paket->fresh()->Status_pengadaan);
             $this->kunjungiSemuaHalaman('persetujuan-bayar-' . $termin);
 
@@ -296,15 +318,16 @@ class AlurPengadaanTest extends TestCase
             // Persetujuan pembayaran = unggah memo (tanpa memo ditolak)
             $this->actingAs($wadir)->post(route('wadir2.pembayaran.keputusan', $paket->Id_pengadaan), ['paket_id' => $paket->Id_pengadaan, 'keputusan' => 'setuju'])
                 ->assertSessionHasErrors('memo_persetujuan');
-            $this->actingAs($wadir)->post(route('wadir2.pembayaran.keputusan', $paket->Id_pengadaan), ['paket_id' => $paket->Id_pengadaan, 'keputusan' => 'setuju', 'memo_persetujuan' => $this->pdf("Memo Bayar Wadir T{$termin}.pdf")]);
+            $this->actingAs($wadir)->post(route('wadir2.pembayaran.keputusan', $paket->Id_pengadaan), ['paket_id' => $paket->Id_pengadaan, 'keputusan' => 'setuju', 'alasan_persetujuan' => 'Dokumen lengkap, silakan terbitkan perintah bayar.', 'memo_persetujuan' => [$this->pdf("Memo Bayar Wadir T{$termin}.pdf")]]);
             $this->assertSame(Alur::P_PERSETUJUAN_BAYAR, $paket->fresh()->Status_pengadaan);
-            $this->actingAs($ppk)->post(route('ppk.pembayaran.keputusan', $paket->Id_pengadaan), ['paket_id' => $paket->Id_pengadaan, 'keputusan' => 'setuju', 'memo_persetujuan' => $this->pdf("Memo Bayar PPK T{$termin}.pdf")]);
+            $this->actingAs($ppk)->post(route('ppk.pembayaran.keputusan', $paket->Id_pengadaan), ['paket_id' => $paket->Id_pengadaan, 'keputusan' => 'setuju', 'alasan_persetujuan' => 'Disetujui PPK.', 'memo_persetujuan' => [$this->pdf("Memo Bayar PPK T{$termin}.pdf")]]);
             $this->assertTrue(\App\Models\DokumenFile::where('Id_pengadaan', $paket->Id_pengadaan)->where('Kategori_dokumen', 'Memo Pembayaran PPK')->exists());
+            // Pesan Wadir 2 & PPK tampil di halaman PPBJ
+            $this->actingAs($ppbj)->get(route('ppbj.pembayaran.show', $paket->Id_pengadaan))->assertOk()->assertSee('Disetujui PPK.');
             $this->assertSame(Alur::P_SIAP_PERINTAH, $paket->fresh()->Status_pengadaan);
             $this->kunjungiSemuaHalaman('siap-perintah-' . $termin);
 
-            $this->actingAs($ppbj)->post(route('ppbj.pembayaran.terbitkan', $paket->Id_pengadaan))->assertSessionHasErrors('dokumen_legal');
-            $this->actingAs($ppbj)->post(route('ppbj.pembayaran.legal', $paket->Id_pengadaan), ['dokumen_legal' => $this->pdf('npwp.pdf')])->assertRedirect();
+            $this->actingAs($ppbj)->get(route('ppbj.pembayaran.show', $paket->Id_pengadaan))->assertOk()->assertDontSee('Dokumen Legal Vendor');
             $this->actingAs($ppbj)->post(route('ppbj.pembayaran.terbitkan', $paket->Id_pengadaan))->assertRedirect();
             $this->assertSame(Alur::P_PEMBAYARAN, $paket->fresh()->Status_pengadaan);
             $this->kunjungiSemuaHalaman('pembayaran-' . $termin);
@@ -313,30 +336,38 @@ class AlurPengadaanTest extends TestCase
             $this->actingAs($keuangan)->get(route('keuangan.pembayaran.show', $bayar->Id_pembayaran))->assertOk();
             $this->actingAs($keuangan)->post(route('keuangan.pembayaran.realisasi', $bayar->Id_pembayaran), [
                 'tanggal_pembayaran' => now()->toDateString(), 'jumlah_dibayar' => number_format((float) $bayar->Nominal_dibayar, 0, ',', '.'),
-                'bukti_transfer' => $this->pdf('transfer.pdf'), 'pernyataan_dana' => '1',
+                'nilai_bruto' => number_format((float) $bayar->Nominal_dibayar, 0, ',', '.'),
+                'nilai_netto' => number_format((float) $bayar->Nominal_dibayar * 0.9, 0, ',', '.'),
+                'bukti_transfer' => [$this->pdf('transfer.pdf'), $this->pdf('rekening koran.pdf')], 'pernyataan_dana' => '1',
             ])->assertRedirect();
+            $this->assertSame((int) $bayar->Nominal_dibayar, (int) $bayar->fresh()->Bruto);
+            $this->actingAs($keuangan)->get(route('keuangan.pembayaran.show', $bayar->Id_pembayaran))->assertOk()->assertSee('Nilai Netto');
             $this->assertSame('Lunas', $bayar->fresh()->Status_bayar);
         }
 
         $this->assertSame(Alur::P_SELESAI, $paket->fresh()->Status_pengadaan);
         $this->kunjungiSemuaHalaman('paket-selesai');
-        // Alokasi kedua belum berpaket -> pengajuan belum selesai
+        // Paket lain belum selesai -> pengajuan belum selesai
         $this->assertSame(Alur::DIPROSES_PPBJ, $pengajuan->fresh()->Status_surat);
 
-        // Paket kedua < Rp50 jt: routing Pengadaan Langsung, tanpa reviu PP/PPK
-        $this->actingAs($ppbj)->post(route('ppbj.paket.store'), ['id_alokasi' => $alokasi[1]->Id_alokasi, 'jenis_pengadaan' => 'Barang', 'nominal' => '40.000.000'])->assertRedirect();
-        $paket2 = Pengadaan::where('Id_alokasi', $alokasi[1]->Id_alokasi)->firstOrFail();
-        $this->actingAs($ppbj)->post(route('ppbj.pengadaan.update', $paket2->Id_pengadaan), [
-            'aksi' => 'kirim', 'jenis_pengadaan' => 'Barang', 'vendor' => 'CV Kecil', 'id_ppk' => $ppk->Id_user, 'dokumen_resmi' => $this->pdf('spk.pdf'),
-        ])->assertRedirect();
-        $this->assertSame(Alur::P_KONTRAK, $paket2->fresh()->Status_pengadaan);
+
+        // Tracking per paket: User memilih permohonan -> MAK -> paket; PPK juga bisa melacak per paket
+        $this->actingAs($this->akun('uji.userunit@example.test'))
+            ->get(route('unit.permohonan.show', ['id' => $pengajuan->Id_pengajuan, 'mak' => $alokasi[1]->Id_alokasi, 'paket' => $paket2->Id_pengadaan, 'lacak' => 1]))
+            ->assertOk()->assertSee('Lacak per Paket Pengadaan')->assertSee($paket2->kode())->assertSee('Kontrak/SPK di PPBJ');
+        $this->actingAs($ppk)->get(route('ppk.tracking.show', ['id' => $pengajuan->Id_pengajuan, 'paket' => $paket2->Id_pengadaan]))
+            ->assertOk()->assertSee($paket2->kode());
+        $this->actingAs($ppk)->get(route('ppk.tracking.tahap', ['id' => $pengajuan->Id_pengajuan, 'nomor' => 6, 'paket' => $paket2->Id_pengadaan]))->assertOk();
+
+        // Kartu ringkasan & filter status setiap role
+        $this->periksaKartuDanStatus();
 
         // Tracking menampilkan 10 tahap; seluruh halaman tahap dapat dibuka
         $this->actingAs($ppk)->get(route('ppk.tracking.show', $pengajuan->Id_pengajuan))->assertOk()->assertSee('Alur Perjalanan Pengadaan');
         foreach (range(1, 5) as $nomor) {
             $this->actingAs($ppk)->get(route('ppk.tracking.tahap', [$pengajuan->Id_pengajuan, $nomor]))->assertOk();
         }
-        $this->actingAs($this->akun('uji.userunit@example.test'))->get(route('unit.tracking.index', $pengajuan->Id_pengajuan))->assertOk();
+        $this->actingAs($this->akun('uji.userunit@example.test'))->get(route('unit.permohonan.show', $pengajuan->Id_pengajuan))->assertOk()->assertSee('Alur');
         $this->actingAs($this->akun('uji.admin@example.test'))->get(route('admin.audit.index'))->assertOk()->assertSee('Realisasi Pembayaran');
     }
 
@@ -355,7 +386,7 @@ class AlurPengadaanTest extends TestCase
         $this->actingAs($this->akun('uji.userunit@example.test'))
             ->put(route('unit.permohonan.update', $p->Id_pengajuan), [
                 'aksi' => 'kirim', 'nomor_surat' => $p->No_surat, 'judul_pengadaan' => 'Pengadaan Komputer Lab (revisi)',
-                'asal_unit' => $p->Asal_surat, 'alasan_kebutuhan' => 'Revisi RAB', 'nilai_anggaran' => 'Rp 250.000.000',
+                'alasan_kebutuhan' => 'Revisi RAB', 'nilai_anggaran' => 'Rp 250.000.000',
             ])->assertRedirect();
 
         $p->refresh();
@@ -378,17 +409,17 @@ class AlurPengadaanTest extends TestCase
         $this->assertTrue(Notifikasi::where('Id_user', $this->akun('uji.ppbj@example.test')->Id_user)->where('Judul', 'Pengadaan Dibatalkan')->exists());
     }
 
-    public function test_perencanaan_menolak_setuju_bila_split_belum_sama_dengan_nominal(): void
+    public function test_perencanaan_tidak_bisa_menetapkan_tanpa_mak(): void
     {
         $p = $this->ajukan('004/UJI/PBJ/2026', '100.000.000');
         $this->setujuiAwal($p);
 
         $this->actingAs($this->akun('uji.perencanaan@example.test'))
-            ->post(route('perencanaan.split-mak.store', $p->Id_pengajuan), ['nominal' => ['50.000.000'], 'mak_alokasi' => [Mak::value('Id_MAK')]])
-            ->assertSessionHasErrors('nominal');
+            ->post(route('perencanaan.split-mak.store', $p->Id_pengajuan), ['mak_alokasi' => []])
+            ->assertSessionHasErrors('mak_alokasi');
 
         $this->actingAs($this->akun('uji.perencanaan@example.test'))
-            ->post(route('perencanaan.permohonan.keputusan', $p->Id_pengajuan), ['permohonan_id' => $p->Id_pengajuan, 'keputusan' => 'setuju'])
+            ->post(route('perencanaan.permohonan.keputusan', $p->Id_pengajuan), ['permohonan_id' => $p->Id_pengajuan, 'keputusan' => 'setuju', 'alasan_persetujuan' => 'Dokumen lengkap dan sesuai.'])
             ->assertSessionHasErrors('keputusan');
     }
 
@@ -396,5 +427,57 @@ class AlurPengadaanTest extends TestCase
     {
         $this->actingAs($this->akun('uji.userunit@example.test'))->get(route('ppbj.dashboard'))->assertForbidden();
         $this->actingAs($this->akun('uji.keuangan@example.test'))->get(route('admin.pengguna.index'))->assertForbidden();
+    }
+
+    /**
+     * Setiap kartu ringkasan yang dapat diklik harus menyaring tabel dengan jumlah baris sama dengan angka kartu,
+     * dan setiap filter status menghasilkan halaman yang valid (FR-30, status di setiap role).
+     */
+    private function periksaKartuDanStatus(): void
+    {
+        $halaman = [
+            'uji.userunit@example.test' => ['unit.dashboard'],
+            'uji.wadir2@example.test' => ['wadir2.dashboard', 'wadir2.mak.index', 'wadir2.pembayaran.index'],
+            'uji.ppk2@example.test' => ['ppk.dashboard', 'ppk.mak.index', 'ppk.pembayaran.index', 'ppk.pengadaan.index', 'ppk.tracking.index'],
+            'uji.perencanaan@example.test' => ['perencanaan.dashboard'],
+            'uji.pp@example.test' => ['pp.dashboard'],
+            'uji.ppbj@example.test' => ['ppbj.dashboard', 'ppbj.pengadaan.index', 'ppbj.kontrak.index', 'ppbj.pembayaran.index'],
+            'uji.perlengkapan@example.test' => ['penerimaan.dashboard'],
+            'uji.keuangan@example.test' => ['keuangan.dashboard'],
+            'uji.admin@example.test' => ['admin.dashboard', 'admin.pengajuan.index', 'admin.pengadaan.index', 'admin.pembayaran.index', 'admin.penerimaan.index', 'admin.reminder.index', 'admin.pengguna.index', 'admin.dokumen.index', 'admin.approval.index', 'admin.mak.index', 'admin.unit.index', 'admin.role.index', 'admin.referensi.index', 'admin.notifikasi.index', 'admin.audit.index'],
+        ];
+
+        foreach ($halaman as $email => $rute) {
+            $akun = $this->akun($email);
+            foreach ($rute as $nama) {
+                $awal = $this->actingAs($akun)->get(route($nama))->assertOk();
+                $data = $awal->original->getData();
+                $kartu = $data['ringkasan'] ?? $data['summaryCards'] ?? $data['kartu'] ?? [];
+                $diklik = 0;
+
+                $this->assertGreaterThanOrEqual(2, count($kartu), "[{$nama}] minimal 2 kartu");
+                $this->assertLessThanOrEqual(5, count($kartu), "[{$nama}] maksimal 5 kartu");
+                $kunci = collect($kartu)->map(fn ($k) => $k['url'] ?? ($k['status'] ?? null))->filter(fn ($v) => $v !== null && $v !== '');
+                $this->assertSame($kunci->count(), $kunci->unique()->count(), "[{$nama}] ada dua kartu dengan filter yang sama");
+
+                foreach ($kartu as $k) {
+                    $status = $k['status'] ?? null;
+                    $this->assertTrue(isset($k['url']) || $status !== null || str_starts_with((string) $k['label'], 'Total'), "[{$nama}] kartu \"{$k['label']}\" tidak punya filter");
+                    if ($status === null || $status === '') {
+                        continue;
+                    }
+                    $diklik++;
+                    $res = $this->actingAs($akun)->get(route($nama, ['status' => $status]))->assertOk();
+                    $total = $res->original->getData()['paginasi']['total'] ?? null;
+                    if ($total !== null) {
+                        $this->assertSame((int) $k['jumlah'], (int) $total, "[{$nama}] kartu \"" . str_replace("\n", ' ', $k['label']) . "\" ({$status}) tidak sama dengan isi tabel");
+                    }
+                }
+
+                if ($nama !== 'admin.pengguna.index' && count($kartu) > 0) {
+                    $this->assertGreaterThan(0, $diklik, "[{$nama}] tidak ada kartu yang dapat diklik");
+                }
+            }
+        }
     }
 }

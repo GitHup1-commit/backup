@@ -25,7 +25,7 @@ class MakController extends Controller
     protected string $prefixRute = 'wadir2';
 
     /** Status yang boleh dipakai pada filter tabel Daftar Permohonan */
-    private const FILTER_STATUS = ['tinjau', 'selesai'];
+    private const FILTER_STATUS = ['tinjau', 'menunggu', 'diteruskan'];
 
     public function index(Request $request)
     {
@@ -35,10 +35,9 @@ class MakController extends Controller
         return view('wadir2.mak.index', [
             'prefixRute' => $this->prefixRute,
             'ringkasan' => [
-                ['jumlah' => $semua->where('status', 'tinjau')->count(), 'label' => "Menunggu\nTinjauan"],
-                ['jumlah' => $semua->where('status', 'selesai')->count(), 'label' => "Memo\nDiterbitkan"],
-                ['jumlah' => PengajuanSurat::where('Status_surat', Alur::MENUNGGU_MEMO)->count(), 'label' => "Menunggu\nMemo Lengkap"],
-                ['jumlah' => PengajuanSurat::where('Status_surat', Alur::DIPROSES_PPBJ)->count(), 'label' => "Diteruskan\nke PPBJ"],
+                ['jumlah' => $semua->where('status', 'tinjau')->count(), 'status' => 'tinjau', 'label' => "Perlu\nMemo Saya"],
+                ['jumlah' => $semua->where('status', 'menunggu')->count(), 'status' => 'menunggu', 'label' => "Menunggu\nPihak Lain"],
+                ['jumlah' => $semua->where('status', 'diteruskan')->count(), 'status' => 'diteruskan', 'label' => "Diteruskan\nke PPBJ"],
             ],
             'permohonan' => $daftar['baris'],
             'totalPermohonan' => $daftar['total'],
@@ -61,16 +60,18 @@ class MakController extends Controller
     public function memo(Request $request, int $id)
     {
         $request->validate([
-            'memo_persetujuan' => ['required', 'file', 'mimes:pdf,xlsx,jpg,jpeg', 'max:10240'],
+            'memo_persetujuan' => ['required', 'array', 'max:10'],
+            'memo_persetujuan.*' => ['file', 'mimes:pdf,xlsx,jpg,jpeg', 'max:10240'],
         ], [
             'memo_persetujuan.required' => 'Berkas memo persetujuan wajib diunggah.',
         ]);
 
         $tahapan = DataMak::tahapan($this->prefixRute);
-        $path = \App\Support\Unggah::simpan($request->file('memo_persetujuan'), 'dokumen/memo');
+        $daftarPath = \App\Support\Unggah::simpanSemua($request, 'memo_persetujuan', 'dokumen/memo');
+        $path = $daftarPath[0] ?? null;
 
         try {
-            $pengajuan = DB::transaction(function () use ($id, $tahapan, $path) {
+            $pengajuan = DB::transaction(function () use ($id, $tahapan, $path, $daftarPath) {
                 $pengajuan = PengajuanSurat::where('Id_pengajuan', $id)->lockForUpdate()->firstOrFail();
 
                 if ($pengajuan->Status_surat !== Alur::MENUNGGU_MEMO) {
@@ -81,13 +82,15 @@ class MakController extends Controller
                     throw ValidationException::withMessages(['memo_persetujuan' => 'Memo Anda untuk permohonan ini sudah diterbitkan.']);
                 }
 
-                DokumenFile::create([
-                    'Id_pengajuan' => $pengajuan->Id_pengajuan,
-                    'Id_pengadaan' => null,
-                    'Tanggal_dokumen' => now()->toDateString(),
-                    'File_path' => $path,
-                    'Kategori_dokumen' => $tahapan,
-                ]);
+                foreach ($daftarPath as $path) {
+                    DokumenFile::create([
+                        'Id_pengajuan' => $pengajuan->Id_pengajuan,
+                        'Id_pengadaan' => null,
+                        'Tanggal_dokumen' => now()->toDateString(),
+                        'File_path' => $path,
+                        'Kategori_dokumen' => $tahapan,
+                    ]);
+                }
 
                 Alur::catatApproval([
                     'Id_pengajuan' => $pengajuan->Id_pengajuan,
@@ -107,7 +110,7 @@ class MakController extends Controller
                 return $pengajuan;
             });
         } catch (\Throwable $e) {
-            Storage::disk('public')->delete($path);
+            Storage::disk('public')->delete($daftarPath);
             throw $e;
         }
 
@@ -126,7 +129,7 @@ class MakController extends Controller
 
         Alur::notifikasiRole('PPBJ', 'Permohonan Siap Dipaketkan', "Permohonan {$pengajuan->No_surat} - {$pengajuan->Judul_surat} sudah lengkap memonya dan siap dibentuk paket pengadaan.", [
             'pengajuan' => $pengajuan->Id_pengajuan,
-            'tautan' => route('ppbj.dashboard') . '#paket-pengadaan',
+            'tautan' => route('ppbj.pengadaan.index'),
         ]);
         Alur::notifikasi($pengajuan->Id_user_pemohon, 'Permohonan Diproses PPBJ', "Permohonan {$pengajuan->No_surat} telah diteruskan ke PPBJ untuk proses pengadaan.", [
             'pengajuan' => $pengajuan->Id_pengajuan,

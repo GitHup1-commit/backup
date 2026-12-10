@@ -21,50 +21,31 @@ class SplitMakController extends Controller
         return view('perencanaan.mak.split', ['split' => $split]);
     }
 
-    /** Menyimpan pembagian nominal permohonan */
+    /** Menyimpan pilihan MAK permohonan (tanpa nominal) */
     
-/** Menyimpan pembagian nominal permohonan */
 
 public function store(Request $request, int $id)
 {
+    // Split MAK hanya memilih MAK (tanpa nominal); batas anggaran = nilai permohonan User Unit
     $data = $request->validate([
-        'nominal' => ['required', 'array', 'min:1', 'max:32767'],
-        'nominal.*' => [
-            'required',
-            'string',
-            'regex:/^[0-9.,\s]+$/',
-        ],
-        'mak_alokasi' => ['nullable', 'array'],
-        'mak_alokasi.*' => [
-            'nullable',
-            'integer',
-            'exists:mak,Id_MAK',
-        ],
+        'mak_alokasi' => ['required', 'array', 'min:1', 'max:20'],
+        'mak_alokasi.*' => ['required', 'integer', 'distinct', 'exists:mak,Id_MAK'],
+    ], [
+        'mak_alokasi.required' => 'Pilih minimal satu MAK.',
+        'mak_alokasi.*.required' => 'Setiap baris wajib memilih MAK.',
+        'mak_alokasi.*.distinct' => 'MAK yang sama tidak boleh dipilih lebih dari sekali.',
     ]);
 
     $barisSimpan = [];
-    $jumlahAlokasi = 0;
-
-    foreach ($data['nominal'] as $index => $nominalInput) {
-        $nominal = (int) preg_replace('/\D/', '', $nominalInput);
-
-        if ($nominal <= 0) {
-            throw ValidationException::withMessages([
-                'nominal' => 'Setiap nominal alokasi harus lebih dari nol.',
-            ]);
-        }
-
-        $idMak = $data['mak_alokasi'][$index] ?? null;
-
-        $jumlahAlokasi += $nominal;
-
+    foreach (array_values($data['mak_alokasi']) as $index => $idMak) {
         $barisSimpan[] = [
             'Id_pengajuan' => $id,
-            'Id_MAK' => $idMak ?: null,
+            'Id_MAK' => (int) $idMak,
             'Urutan_alokasi' => $index + 1,
-            'Nominal_alokasi' => $nominal,
+            'Nominal_alokasi' => null,
         ];
     }
+    $jumlahAlokasi = 0;
 
     DB::transaction(function () use (
         $id,
@@ -81,21 +62,7 @@ public function store(Request $request, int $id)
 
         if ($pengajuan->Status_surat !== \App\Support\Alur::DISETUJUI_AWAL) {
             throw ValidationException::withMessages([
-                'nominal' => 'Pembagian MAK hanya dapat diubah sebelum MAK ditetapkan.',
-            ]);
-        }
-
-        $totalAsli = $pengajuan->nominalAngka();
-
-        if ($totalAsli <= 0) {
-            throw ValidationException::withMessages([
-                'nominal' => 'Nominal asli permohonan tidak valid.',
-            ]);
-        }
-
-        if ($jumlahAlokasi !== $totalAsli) {
-            throw ValidationException::withMessages([
-                'nominal' => 'Total pembagian harus sama dengan nominal asli permohonan.',
+                'mak_alokasi' => 'Pembagian MAK hanya dapat diubah sebelum MAK ditetapkan.',
             ]);
         }
 
@@ -113,7 +80,7 @@ public function store(Request $request, int $id)
                 $approvalTerakhir->Status_approval !== 'Disetujui'
             ) {
                 throw ValidationException::withMessages([
-                    'nominal' => "Pengajuan belum mendapatkan persetujuan dari {$tahapan}.",
+                    'mak_alokasi' => "Pengajuan belum mendapatkan persetujuan dari {$tahapan}.",
                 ]);
             }
         }
@@ -131,7 +98,7 @@ public function store(Request $request, int $id)
 
         if ($sudahDipakai) {
             throw ValidationException::withMessages([
-                'nominal' => 'Alokasi MAK sudah digunakan oleh paket pengadaan sehingga tidak dapat dibagi ulang.',
+                'mak_alokasi' => 'Alokasi MAK sudah digunakan oleh paket pengadaan sehingga tidak dapat diubah.',
             ]);
         }
 
@@ -142,11 +109,11 @@ public function store(Request $request, int $id)
 
         DB::table('alokasi_mak')->insert($barisSimpan);
 
-        \App\Support\Alur::log('Perencanaan', 'Simpan Pembagian MAK', 'Pembagian anggaran ' . count($barisSimpan) . " alokasi untuk permohonan {$pengajuan->No_surat}.", $pengajuan->Id_pengajuan);
+        \App\Support\Alur::log('Perencanaan', 'Simpan Pembagian MAK', 'Pemilihan ' . count($barisSimpan) . " MAK untuk permohonan {$pengajuan->No_surat}.", $pengajuan->Id_pengajuan);
     });
 
     return redirect()
         ->route('perencanaan.permohonan.show', $id)
-        ->with('success', 'Pembagian anggaran berhasil disimpan. Tekan "Keputusan" untuk menetapkan MAK.');
+        ->with('success', 'Pilihan MAK berhasil disimpan. Tekan "Tetapkan MAK" untuk meneruskan permohonan.');
 }
 }

@@ -116,32 +116,54 @@
             @endif
         </section>
 
-        <!-- Kartu Keputusan Persetujuan (2): status persetujuan Perencanaan + tombol "Kirim Ke PPBJ" -->
+        <!-- Kartu Keputusan Persetujuan (2): status persetujuan awal Wadir 2 dan PPK + indikator input MAK Perencanaan -->
         <section class="rounded-2xl border border-gray-100 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
             <h2 class="text-[16px] font-bold leading-6 text-brand-800">Keputusan Persetujuan</h2>
 
-            <!-- Kartu status memakai komponen bersama x-unit.kartu-persetujuan (warna mengikuti status: menunggu / disetujui / ditolak / revisi) -->
-            <div class="mt-[14px]">
-                <x-unit.kartu-persetujuan
-                    :judul="$permohonan['perencanaan']['judul']"
-                    :subjudul="$permohonan['perencanaan']['subjudul']"
-                    :status="$permohonan['perencanaan']['status']"
-                    :penanggung-jawab="$permohonan['perencanaan']['penanggung_jawab']"
-                    :waktu="$permohonan['perencanaan']['waktu']"
-                    kelas-kolom="grid-cols-[133px_1fr]" />
+            <div class="mt-[14px] space-y-3">
+                @foreach (['wadir2', 'ppk'] as $pihak)
+                    <x-unit.kartu-persetujuan
+                        :judul="$permohonan['persetujuan'][$pihak]['judul']"
+                        :subjudul="$permohonan['persetujuan'][$pihak]['subjudul']"
+                        :status="$permohonan['persetujuan'][$pihak]['status']"
+                        :penanggung-jawab="$permohonan['persetujuan'][$pihak]['penanggung_jawab']"
+                        :waktu="$permohonan['persetujuan'][$pihak]['waktu']"
+                        kelas-kolom="grid-cols-[133px_1fr]" />
+                @endforeach
             </div>
 
-            @if ($prefixRute === 'wadir2')
-                {{--
-                    Meneruskan permohonan ke PPBJ. Server memvalidasi: Perencanaan sudah menetapkan MAK dan memo Wadir 2 & PPK sudah terbit.
-                    (Penerusan juga terjadi otomatis saat memo kedua terbit.)
-                --}}
-                <form method="POST" action="{{ route('wadir2.permohonan.kirim-ppbj', $permohonan['id']) }}" class="mt-4">
-                    @csrf
-                    <input type="hidden" name="permohonan_id" value="{{ $permohonan['id'] }}">
-                    <button type="submit" @disabled(! $permohonan['bisa_kirim_ppbj'])
-                            class="h-10 w-full rounded-lg bg-tosca-900 text-[14px] font-semibold text-white transition hover:bg-tosca-800 disabled:cursor-not-allowed disabled:bg-[#e5e7ea] disabled:text-gray-400">Kirim Ke PPBJ</button>
-                </form>
+            <div class="mt-3 flex items-start gap-2 rounded-lg bg-[#eef5ff] px-4 py-3 text-[12px] leading-[18px] text-[#1d4ed8]">
+                <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6.5v.01"/></svg>
+                <span>Permohonan diteruskan ke Perencanaan untuk input MAK hanya setelah Wadir 2 DAN PPK menyetujui.</span>
+            </div>
+        </section>
+
+        <!-- Indikator input MAK oleh Perencanaan -->
+        @php
+            $gayaMak = [
+                'selesai' => ['bg-[#e6f6ee] text-[#15965b] border-[#bfe8d3]', 'bg-[#15965b]'],
+                'proses' => ['bg-[#fff6e5] text-[#b26b00] border-[#f6dca8]', 'bg-[#e9a000]'],
+                'belum' => ['bg-[#f3f4f6] text-[#6b7a91] border-[#e5e7eb]', 'bg-[#9ca3af]'],
+            ][$permohonan['mak']['keadaan']];
+        @endphp
+        <section class="rounded-2xl border border-gray-100 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+            <div class="flex items-center justify-between gap-3">
+                <h2 class="text-[16px] font-bold leading-6 text-brand-800">Input MAK Perencanaan</h2>
+                <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold uppercase {{ $gayaMak[0] }}">
+                    <span class="h-1.5 w-1.5 rounded-full {{ $gayaMak[1] }}"></span>{{ $permohonan['mak']['label'] }}
+                </span>
+            </div>
+            <p class="mt-2 text-[13px] leading-[18px] text-gray-500">{{ $permohonan['mak']['keterangan'] }}</p>
+
+            @if (count($permohonan['mak']['alokasi']))
+                <ul class="mt-3 space-y-2">
+                    @foreach ($permohonan['mak']['alokasi'] as $baris)
+                        <li class="flex items-center justify-between gap-3 rounded-lg bg-[#f6f8fa] px-3 py-2 text-[13px]">
+                            <span class="min-w-0 truncate font-semibold text-[#172034]">{{ $baris['mak'] }}</span>
+                            <span class="shrink-0 text-[#172034]">{{ $baris['nominal'] }}</span>
+                        </li>
+                    @endforeach
+                </ul>
             @endif
         </section>
     </div>

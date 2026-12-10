@@ -24,9 +24,9 @@ class DashboardController extends Controller
 
         return view('penerimaan.dashboard', [
             'ringkasan' => [
-                ['jumlah' => $semua->where('status', 'dijalankan')->count(), 'label' => "Menunggu\nPenerimaan"],
-                ['jumlah' => $semua->where('status', 'selesai')->count(), 'label' => "Penerimaan\nSelesai"],
-                ['jumlah' => $semua->count(), 'label' => "Total\nPenerimaan"],
+                ['jumlah' => $semua->where('status', 'dijalankan')->count(), 'status' => 'dijalankan', 'label' => "Menunggu\nPenerimaan"],
+                ['jumlah' => $semua->where('status', 'selesai')->count(), 'status' => 'selesai', 'label' => "Penerimaan\nSelesai"],
+                ['jumlah' => $semua->count(), 'status' => '', 'label' => "Total\nPenerimaan"],
             ],
             'penerimaan'      => $daftar['baris'],
             'totalPenerimaan' => $daftar['total'],

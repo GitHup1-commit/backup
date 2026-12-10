@@ -28,7 +28,6 @@ Route::prefix('wadir2')
     ->name('permohonan.keputusan');
 
     // Meneruskan permohonan ke PPBJ setelah Perencanaan dan memo Wadir 2 & PPK lengkap
-    Route::post('/permohonan/{id}/kirim-ppbj', [PermohonanController::class, 'kirimPpbj'])->whereNumber('id')->name('permohonan.kirim-ppbj');
 
     // Permohonan MAK: daftar, detail, dan penerbitan memo persetujuan
     Route::get('/permohonan-mak', [MakController::class, 'index'])->name('mak.index');

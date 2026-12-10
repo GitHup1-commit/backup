@@ -40,6 +40,12 @@ Route::middleware('guest')->group(function () {
 
     Route::post('/login', [AuthController::class, 'login'])
         ->name('login.store');
+
+    // Lupa kata sandi: minta tautan reset -> atur kata sandi baru
+    Route::get('/lupa-password', [\App\Http\Controllers\LupaPasswordController::class, 'form'])->name('password.request');
+    Route::post('/lupa-password', [\App\Http\Controllers\LupaPasswordController::class, 'kirim'])->middleware('throttle:6,1')->name('password.email');
+    Route::get('/reset-password/{token}', [\App\Http\Controllers\LupaPasswordController::class, 'formReset'])->name('password.reset');
+    Route::post('/reset-password', [\App\Http\Controllers\LupaPasswordController::class, 'simpan'])->name('password.update');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])

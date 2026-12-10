@@ -41,6 +41,7 @@ class DataPengadaan
                 'judul' => $p->pengajuan?->Judul_surat ?? '-',
                 'nilai' => Format::rupiah($p->Nominal_harga_akhir ?? $p->Nominal_anggaran),
                 'status' => self::status($p, $peran),
+                'posisi' => \App\Support\Alur::posisiPaket($p),
                 'bulan' => Format::carbon($p->pengajuan?->Tanggal_surat)?->format('Y-m'),
                 'unit' => $p->pengajuan?->Asal_surat,
             ]);
@@ -87,7 +88,7 @@ class DataPengadaan
             ->first();
 
         $lampiran = $p->dokumen
-            ->whereIn('Kategori_dokumen', ['Dokumen Resmi', 'Surat Kontrak', 'SPK', 'Surat Pesanan'])
+            ->whereIn('Kategori_dokumen', ['Dokumen Resmi', 'Surat Kontrak', 'SPK', 'Surat Pesanan', 'Kwitansi'])
             ->concat($p->pengajuan?->dokumen?->whereIn('Kategori_dokumen', ['RAB', 'KAK', 'Spesifikasi']) ?? collect())
             ->map(fn (DokumenFile $d) => Format::berkas($d))
             ->values()
@@ -98,6 +99,8 @@ class DataPengadaan
         return [
             'id' => $p->Id_pengadaan,
             'status' => $status,
+            'posisi' => \App\Support\Alur::posisiPaket($p),
+            'routing' => \App\Support\MetodePengadaan::routing($p->Nominal_harga_akhir ?? $p->Nominal_anggaran),
             'bisa_aksi' => $status === 'diproses',
             'vendor' => $p->Vendor ?: '-',
             'nilai_hps' => Format::rupiah($p->Nominal_harga_perkiraan ?? $p->Nominal_harga_akhir ?? $p->Nominal_anggaran),

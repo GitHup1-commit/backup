@@ -18,8 +18,10 @@ trait FilterDaftar
     protected function saringDaftar(Request $request, Collection $semua, array $statusBoleh): array
     {
         $q = trim((string) $request->query('q', ''));
-        $status = (string) $request->query('status', '');
-        $status = in_array($status, $statusBoleh, true) ? $status : '';
+        // Status boleh lebih dari satu (dipisah koma), mis. dari kartu ringkasan "menunggu,diproses".
+        // Selain status baris, nilai juga dicocokkan ke tag 'kelompok' baris (mis. tahap-pembayaran).
+        $dipilih = \App\Support\FilterStatus::dipilih($request, $statusBoleh);
+        $status = implode(',', $dipilih);
 
         $opsiBulan = $semua->pluck('bulan')->filter()->unique()->sortDesc()
             ->mapWithKeys(fn ($b) => [$b => Carbon::createFromFormat('Y-m', $b)->locale('id')->translatedFormat('F Y')])
@@ -34,7 +36,8 @@ trait FilterDaftar
         $hasil = $semua
             ->when($q !== '', fn ($c) => $c->filter(fn (array $p) => stripos((string) ($p['no_surat'] ?? ''), $q) !== false
                 || stripos((string) ($p['judul'] ?? ''), $q) !== false))
-            ->when($status !== '', fn ($c) => $c->where('status', $status))
+            ->when($dipilih !== [], fn ($c) => $c->filter(fn (array $p) => in_array($p['status'] ?? null, $dipilih, true)
+                || array_intersect((array) ($p['kelompok'] ?? []), $dipilih) !== []))
             ->when($bulan !== '', fn ($c) => $c->where('bulan', $bulan))
             ->when($unit !== '', fn ($c) => $c->where('unit', $unit))
             ->values();
@@ -59,4 +62,5 @@ trait FilterDaftar
             'opsi' => ['bulan' => $opsiBulan, 'unit' => $opsiUnit],
         ];
     }
+
 }

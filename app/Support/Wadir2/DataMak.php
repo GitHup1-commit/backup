@@ -40,7 +40,10 @@ class DataMak
                     'tgl_surat' => Format::tanggal($p->Tanggal_surat),
                     'unit' => $p->Asal_surat ?: '-',
                     'judul' => $p->Judul_surat,
-                    'status' => $memo ? 'selesai' : 'tinjau',
+                    // Tiga keadaan yang tidak saling tumpang tindih:
+                    // tinjau = memo saya belum terbit; menunggu = memo saya sudah, menunggu pihak lain; diteruskan = sudah di PPBJ
+                    'status' => ! $memo ? 'tinjau' : ($p->Status_surat === Alur::MENUNGGU_MEMO ? 'menunggu' : 'diteruskan'),
+                    'memo_saya' => (bool) $memo,
                     'tgl_kirim' => Format::tanggal($p->Tanggal_surat),
                     'bulan' => Format::carbon($p->Tanggal_surat)?->format('Y-m'),
                 ];
@@ -85,11 +88,12 @@ class DataMak
             'pengaju' => Format::identitas($pengajuan->pemohon),
             'anggaran' => [
                 'mata_anggaran' => $alokasi->map(fn ($a) => ($a->mak?->Kode_MAK ?? '-') . ' - ' . ($a->mak?->Nama_MAK ?? '-'))->implode('; ') ?: '-',
-                'jumlah_alokasi' => number_format((float) $alokasi->sum('Nominal_alokasi'), 0, ',', '.'),
+                // Nilai anggaran = nilai permohonan User Unit (Split MAK tidak membagi nominal)
+                'jumlah_alokasi' => number_format((float) $pengajuan->nominalAngka(), 0, ',', '.'),
             ],
             'alokasi' => $alokasi->map(fn ($a) => [
                 'mak' => ($a->mak?->Kode_MAK ?? '-') . ' - ' . ($a->mak?->Nama_MAK ?? '-'),
-                'nominal' => Format::rupiah($a->Nominal_alokasi),
+                'jenis' => $a->mak?->Jenis_anggaran ?? '-',
             ])->values()->all(),
             'memo' => $berkasMemo ? Format::berkas($berkasMemo) : null,
             'ppk' => Alur::kartu($judulLain, 'Memo persetujuan ' . $judulLain, Alur::approvalPengajuan($pengajuan, $pihakLain), $judulLain),

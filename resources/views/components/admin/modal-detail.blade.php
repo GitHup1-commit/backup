@@ -372,7 +372,7 @@ if (tombolEdit) {
         }
 
         if (!form.getAttribute('action')) {
-            alert('URL update belum dikonfigurasi.');
+            window.konfirmasiSimpatik({ judul: 'Informasi', pesan: 'URL update belum dikonfigurasi.', label: 'Mengerti' });
             return;
         }
 
@@ -385,29 +385,30 @@ if (tombolEdit) {
                    // Tombol Hapus.
 if (tombolHapus) {
 
-    tombolHapus.addEventListener('click', () => {
+    tombolHapus.addEventListener('click', async () => {
 
         const urlHapus = modal.dataset.deleteUrl;
 
         if (urlHapus) {
 
-            if (!window.confirm(modal.dataset.konfirmasiHapus)) {
+            if (!(await window.konfirmasiSimpatik({ pesan: modal.dataset.konfirmasiHapus, label: 'Hapus', bahaya: true }))) {
                 return;
             }
 
             form.action = urlHapus;
             form.querySelector('[data-metode-detail-admin]').value = 'DELETE';
 
+            form.dataset.terkonfirmasi = '1';
             form.requestSubmit();
             return;
         }
 
         if (form.getAttribute('action')) {
-            alert(modal.dataset.pesanHapusTidakAktif);
+            await window.konfirmasiSimpatik({ judul: 'Informasi', pesan: modal.dataset.pesanHapusTidakAktif, label: 'Mengerti' });
             return;
         }
 
-        if (window.confirm('Hapus data ini?')) {
+        if (await window.konfirmasiSimpatik({ pesan: 'Hapus data ini?', label: 'Hapus', bahaya: true })) {
             tutup();
         }
 

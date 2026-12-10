@@ -83,6 +83,8 @@ class DataPenerimaan
             ],
             'tanggal_pembayaran' => now()->format('Y-m-d'),
             'jumlah_dibayar' => $nilai,
+            'nilai_bruto' => old('nilai_bruto', $nilai),
+            'nilai_netto' => old('nilai_netto', ''),
             'dokumen_pendukung' => $dokumenPaket->map(fn ($d) => [
                 'nama' => Format::namaBerkas($d->File_path),
                 'keterangan' => $d->Kategori_dokumen . ' • ' . Format::ukuran($d->File_path),
@@ -105,8 +107,10 @@ class DataPenerimaan
                 ],
             ],
             'bukti' => [
-                'jumlah_dibayar' => Format::rupiah($b->Bruto ?? $b->Nominal_dibayar, false),
+                'jumlah_dibayar' => Format::rupiah($b->Neto ?? $b->Nominal_dibayar, false),
                 'rincian' => [
+                    ['label' => 'Nilai Bruto', 'nilai' => Format::rupiah($b->Bruto ?? $b->Nominal_dibayar, false)],
+                    ['label' => 'Nilai Netto', 'nilai' => Format::rupiah($b->Neto ?? $b->Nominal_dibayar, false)],
                     ['label' => 'Nomor Referensi', 'nilai' => $b->Nomor_referensi ?: '-'],
                     ['label' => 'Metode Pembayaran', 'nilai' => 'Transfer Bank'],
                     ['label' => 'Penerima', 'nilai' => $p->Vendor ?: '-'],

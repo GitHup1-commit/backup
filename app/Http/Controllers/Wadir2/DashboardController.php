@@ -68,11 +68,8 @@ class DashboardController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
 
-        $status = (string) $request->query('status', '');
-
-        $status = in_array($status, self::FILTER_STATUS, true)
-            ? $status
-            : '';
+        $dipilih = \App\Support\FilterStatus::dipilih($request, self::FILTER_STATUS);
+        $status = implode(',', $dipilih);
 
         // Mengambil status pengajuan untuk menghitung ringkasan.
         $semuaStatus = DB::table('pengajuan_surat')
@@ -148,41 +145,12 @@ class DashboardController extends Controller
         }
 
         // Filter berdasarkan status dashboard.
-        if ($status !== '') {
-            if ($status === 'menunggu') {
-                $query->whereRaw(
-                    'LOWER(p."Status_surat") LIKE ?',
-                    ['%menunggu%']
-                );
-            } elseif ($status === 'selesai') {
-                $query->whereRaw(
-                    'LOWER(p."Status_surat") LIKE ?',
-                    ['%selesai%']
-                );
-            } elseif ($status === 'revisi') {
-                $query->whereRaw(
-                    'LOWER(p."Status_surat") LIKE ?',
-                    ['%revisi%']
-                );
-            } elseif ($status === 'ditolak') {
-                $query->where(function ($subQuery) {
-                    $subQuery
-                        ->whereRaw('LOWER(p."Status_surat") LIKE ?', ['%tolak%'])
-                        ->orWhereRaw('LOWER(p."Status_surat") LIKE ?', ['%batal%']);
-                });
-            } elseif ($status === 'diproses') {
-                $query->where(function ($subQuery) {
-                    $subQuery
-                        ->whereRaw(
-                            'LOWER(p."Status_surat") LIKE ?',
-                            ['%proses%']
-                        )
-                        ->orWhereRaw(
-                            'LOWER(p."Status_surat") LIKE ?',
-                            ['%setuju%']
-                        );
-                });
-            }
+        if ($dipilih !== []) {
+            // Status database yang dipetakan ke status tampilan terpilih (bisa lebih dari satu, mis. dari kartu ringkasan)
+            $statusDb = collect($semuaStatus)->unique()
+                ->filter(fn ($db) => in_array($this->mapStatus($db), $dipilih, true))
+                ->values()->all();
+            $query->whereIn('p.Status_surat', $statusDb ?: ['__tidak_ada__']);
         }
 
         // Pagination database.
@@ -192,8 +160,17 @@ class DashboardController extends Controller
             ->withQueryString();
 
         // Menyesuaikan bentuk data dengan kebutuhan Blade.
-        $baris = $paginator->getCollection()->map(function ($item) {
+        // Indikator MAK (Perencanaan sudah/belum menetapkan MAK) untuk permohonan yang sudah disetujui awal
+        $modelPengajuan = \App\Models\PengajuanSurat::whereIn('Id_pengajuan', $paginator->getCollection()->pluck('Id_pengajuan'))->get()->keyBy('Id_pengajuan');
+
+        $baris = $paginator->getCollection()->map(function ($item) use ($modelPengajuan) {
+            $model = $modelPengajuan->get($item->Id_pengajuan);
+            $mak = $model && ! in_array($model->Status_surat, [\App\Support\Alur::DRAFT, \App\Support\Alur::MENUNGGU, \App\Support\Alur::REVISI, \App\Support\Alur::DITOLAK], true)
+                ? \App\Support\Wadir2\DataDetailPermohonan::statusMak($model, \App\Support\Alur::approvalPengajuan($model, 'Perencanaan'))
+                : null;
+
             return [
+                'mak' => $mak ? ['keadaan' => $mak['keadaan'], 'label' => $mak['label']] : null,
                 'id' => $item->Id_pengajuan,
                 'no_surat' => $item->No_surat,
                 'tgl_surat' => \App\Support\Format::tanggal($item->Tanggal_surat),
@@ -210,18 +187,22 @@ class DashboardController extends Controller
             'ringkasan' => [
                 [
                     'jumlah' => $jumlahMenunggu,
+                    'status' => 'menunggu',
                     'label' => "Menunggu\nProses",
                 ],
                 [
                     'jumlah' => $jumlahSelesai,
+                    'status' => 'selesai',
                     'label' => "Permohonan\nSelesai",
                 ],
                 [
                     'jumlah' => $jumlahRevisi,
+                    'status' => 'revisi',
                     'label' => "Perlu\nDirevisi",
                 ],
                 [
                     'jumlah' => $jumlahDitolak,
+                    'status' => 'ditolak',
                     'label' => "Permohonan\nDitolak",
                 ],
             ],

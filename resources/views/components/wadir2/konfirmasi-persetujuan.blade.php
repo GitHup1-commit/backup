@@ -48,14 +48,14 @@
 
                 <!-- Alasan persetujuan: SENGAJA KOSONG secara default (tanpa isi awal dan tanpa placeholder) -->
                 <div class="mt-5">
-                    <label for="alasan_persetujuan" class="block text-[12px] font-semibold uppercase leading-4 text-gray-600">Alasan Persetujuan <span id="penanda-wajib" class="hidden text-[#e5484d]">*</span></label>
-                    <textarea id="alasan_persetujuan" name="alasan_persetujuan" rows="4"
+                    <label for="alasan_persetujuan" class="block text-[12px] font-semibold uppercase leading-4 text-gray-600">Catatan / Alasan Keputusan <span id="penanda-wajib" class="text-[#e5484d]">*</span></label>
+                    <textarea id="alasan_persetujuan" name="alasan_persetujuan" rows="4" required"
                               class="mt-[9px] h-[96px] w-full resize-none rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-[13px] outline-none transition focus:border-tosca-600 focus:ring-2 focus:ring-tosca-600/20"></textarea>
 
                     <!-- Petunjuk aturan pengisian (selalu tampil) -->
                     <p class="mt-[6px] flex items-center gap-1.5 text-[11px] leading-4 text-[#e5484d]">
                         <svg class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 8v4m0 4h.01"/></svg>
-                        Wajib diisi jika permohonan direvisi atau ditolak.
+                        Wajib diisi untuk setiap keputusan (setuju, revisi, atau tolak).
                     </p>
 
                     <!-- Pesan kesalahan validasi: tersembunyi sampai pengguna memilih Tolak dengan alasan kosong lalu menekan Konfirmasi -->
@@ -108,8 +108,7 @@
         'input[name="keputusan"]:checked'
     );
 
-    const alasanWajib = pilihan &&
-        ['revisi', 'tolak'].includes(pilihan.value);
+    const alasanWajib = !!pilihan; // catatan wajib untuk semua keputusan
 
     penandaWajib.classList.toggle('hidden', !alasanWajib);
 
@@ -167,7 +166,7 @@ perbaruiKewajiban();
 
         const keputusan = pilihan.value;
 
-        const alasanWajib = ['revisi', 'tolak'].includes(keputusan);
+        const alasanWajib = !!keputusan; // catatan wajib untuk semua keputusan
 
         if (alasanWajib && alasan.value.trim() === '') {
             e.preventDefault();

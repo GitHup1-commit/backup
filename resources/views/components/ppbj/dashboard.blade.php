@@ -13,7 +13,7 @@
       total, paginasi, filter : angka pil "Total", data paginasi, dan nilai pencarian/filter aktif
       urlHalaman : alamat form pencarian + filter (GET); ruteDetail: nama route tombol Detail (menerima id baris)
 --}}
-@props(['ringkasan', 'judulTabel', 'kolom', 'baris', 'pilStatus', 'pilJenis' => [], 'total', 'paginasi', 'filter', 'urlHalaman', 'ruteDetail', 'opsiFilter' => null])
+@props(['ringkasan', 'judulTabel', 'kolom', 'baris', 'pilStatus', 'pilJenis' => [], 'total', 'paginasi', 'filter', 'urlHalaman', 'ruteDetail', 'opsiFilter' => null, 'labelAksi' => 'Detail', 'satuan' => 'paket pengadaan', 'labelTotal' => 'Permohonan'])
 
 @php
     // Jumlah kolom grid kartu mengikuti jumlah kartu (3, 4, atau 5)
@@ -30,15 +30,7 @@
 <!-- ===================== GRID KARTU RINGKASAN (angka besar + label + gelombang tosca) ===================== -->
 <section class="grid grid-cols-1 gap-4 {{ $kelasGridKartu }}">
     @foreach ($ringkasan as $kartu)
-        <div class="relative grid h-[96px] grid-cols-[84px_1fr] items-center overflow-hidden rounded-xl border border-gray-100 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-            <p class="pl-[26px] text-[48px] font-bold leading-none">{{ $kartu['jumlah'] }}</p>
-            <p class="relative z-10 whitespace-pre-line pl-3 text-[16px] font-medium leading-[20px] text-gray-600">{{ $kartu['label'] }}</p>
-
-            <!-- Hiasan gelombang tosca di pojok kanan bawah kartu (murni dekorasi) -->
-            <svg class="pointer-events-none absolute bottom-0 right-0 h-[44px] w-[118px]" viewBox="0 0 118 44" fill="none" aria-hidden="true">
-                <path d="M0 44 C40 42 72 35 118 0 L118 44 Z" fill="#57818d"/>
-            </svg>
-        </div>
+        <x-kartu-statistik :jumlah="$kartu['jumlah']" :label="$kartu['label']" :status="$kartu['status'] ?? null" :url="$kartu['url'] ?? null" />
     @endforeach
 </section>
 
@@ -50,7 +42,7 @@
         <div class="flex items-center gap-5">
             <h2 class="text-[20px] font-bold leading-7">{{ $judulTabel }}</h2>
             <!-- -->
-            <span class="rounded-md border border-[#cdd9e3] bg-[#ebf3f9] px-[14px] py-[3px] text-[14px] text-gray-600">Total: {{ $total }} Permohonan</span>
+            <span class="rounded-md border border-[#cdd9e3] bg-[#ebf3f9] px-[14px] py-[3px] text-[14px] text-gray-600">Total: {{ $total }} {{ $labelTotal }}</span>
         </div>
 
         {{-- Form pencarian + filter memakai method GET agar hasilnya bisa di-bookmark; backend membaca parameter "q" (nomor surat) dan "status" --}}
@@ -141,6 +133,18 @@
                                     @php [$labelStatus, $kelasStatus] = $pilStatus[$nilai] ?? [strtoupper($nilai), 'bg-[#f1f2f6] text-gray-500']; @endphp
                                     <td><span class="inline-flex h-[25px] w-[100px] items-center justify-center rounded-lg text-[12px] font-bold {{ $kelasStatus }}">{{ $labelStatus }}</span></td>
                                     @break
+                                @case('posisi')
+                                    {{-- Posisi proses saat ini (mis. "Review di PP"), titik warna menandakan pihak yang memegang --}}
+                                    <td class="pr-3">
+                                        @if ($nilai)
+                                            <span class="inline-flex items-center gap-1.5 rounded-full bg-[#eef7f8] px-2.5 py-1 text-[12px] font-semibold text-tosca-900">
+                                                <span class="h-1.5 w-1.5 rounded-full bg-tosca-600"></span>{{ $nilai }}
+                                            </span>
+                                        @else
+                                            <span class="text-gray-400">-</span>
+                                        @endif
+                                    </td>
+                                    @break
                                 @case('tanggal')
                                 @case('pic')
                                     <td class="truncate pr-3 text-gray-800">{{ $nilai }}</td>
@@ -153,7 +157,7 @@
                         <!-- Kolom Aksi: tombol "Detail" menuju halaman detail (tampilan menyesuaikan status) -->
                         <td>
                             <a href="{{ route($ruteDetail, $b['id']) }}"
-                               class="inline-flex h-[34px] w-[75px] items-center justify-center rounded-md bg-tosca-900 text-[14px] font-semibold text-white transition hover:bg-tosca-800">Detail</a>
+                               class="inline-flex h-[34px] min-w-[75px] items-center justify-center whitespace-nowrap rounded-md bg-tosca-900 px-3 text-[14px] font-semibold text-white transition hover:bg-tosca-800">{{ $labelAksi }}</a>
                         </td>
                     </tr>
                 @endforeach
@@ -170,7 +174,7 @@
     </div>
 
     <!-- Footer tabel: keterangan jumlah dan navigasi halaman (komponen bersama x-pagination) -->
-    <x-pagination :paginasi="$paginasi" satuan="paket pengadaan" />
+    <x-pagination :paginasi="$paginasi" :satuan="$satuan" />
 </section>
 
 </div>

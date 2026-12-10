@@ -130,7 +130,7 @@ class DataPermohonan
             if ($paket->isEmpty()) {
                 $daftar[] = [
                     'kode' => $pengajuan->No_surat . '-' . chr(64 + $alokasi->Urutan_alokasi),
-                    'keterangan' => ($alokasi->mak?->Kode_MAK ?? 'MAK belum dipilih') . ' · ' . Format::rupiah($alokasi->Nominal_alokasi) . ' · belum berpaket',
+                    'keterangan' => ($alokasi->mak?->Kode_MAK ?? 'MAK belum dipilih') . ' · belum berpaket',
                 ];
                 continue;
             }

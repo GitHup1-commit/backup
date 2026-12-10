@@ -33,7 +33,7 @@ public static function daftar(): Collection
                 'id'       => $pengajuan->Id_pengajuan,
                 'no_surat' => $pengajuan->No_surat,
                 'tgl_surat' => $pengajuan->Tanggal_surat
-                    ? $pengajuan->Tanggal_surat->format('d-m-Y')
+                    ? $pengajuan->Tanggal_surat->locale('id')->translatedFormat('d M Y')
                     : '-',
                 'unit'     => $unit,
                 'judul'    => $pengajuan->Judul_surat,
@@ -244,9 +244,9 @@ public static function cari(int $id): ?array
         ],
 
         // Kelengkapan pembagian MAK untuk tombol Tetapkan MAK
+        // Lengkap = minimal satu MAK dan setiap baris sudah memilih MAK (tanpa pembagian nominal)
         'alokasi_lengkap' => count($alokasi) > 0
-            && collect($alokasi)->every(fn ($a) => $a['mak_id'] !== null)
-            && (int) $totalAlokasi === $pengajuan->nominalAngka(),
+            && collect($alokasi)->every(fn ($a) => $a['mak_id'] !== null),
     ];
 }
 

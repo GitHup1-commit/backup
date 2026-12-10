@@ -50,9 +50,6 @@ class PermohonanController extends Controller
                 throw ValidationException::withMessages(['keputusan' => 'Setiap alokasi wajib memiliki MAK. Lengkapi melalui Pembagian MAK.']);
             }
 
-            if ((int) $alokasi->sum('Nominal_alokasi') !== $pengajuan->nominalAngka()) {
-                throw ValidationException::withMessages(['keputusan' => 'Total alokasi MAK harus sama dengan nilai permohonan.']);
-            }
 
             // Dicatat sebagai jejak penetapan MAK (dipakai tracking tahap Perencanaan/MAK)
             Alur::catatApproval([

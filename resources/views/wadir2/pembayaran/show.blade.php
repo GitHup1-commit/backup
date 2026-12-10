@@ -131,32 +131,20 @@
 
         <!--
             Area aksi Wadir 2 / PPK: persetujuan pembayaran = mengunggah Memo Persetujuan (FR-24).
-            Bila ada yang perlu diperbaiki, paket dapat dikembalikan ke PPBJ dengan catatan.
+            Pesan untuk PPBJ diisi di dalam pop up unggah memo.
         -->
         @if (in_array($prefixRute, ['wadir2', 'ppk'], true) && $paket['bisa_memutuskan'] && ! isset($pengajuan))
             <form id="form-memo-bayar" method="POST" action="{{ route($prefixRute.'.pembayaran.keputusan', $paket['id']) }}" enctype="multipart/form-data">
                 @csrf
                 <input type="hidden" name="paket_id" value="{{ $paket['id'] }}">
                 <input type="hidden" name="keputusan" value="setuju">
-                <button type="button" data-buka-modal="modal-memo"
+                <button type="button" id="buka-memo-bayar" data-buka-modal="modal-memo"
                         class="h-10 w-full rounded-lg bg-tosca-900 text-[14px] font-semibold text-white transition hover:bg-tosca-800">Unggah Memo Persetujuan</button>
                 @error('memo_persetujuan') <p class="mt-2 text-[12px] text-red-600">{{ $message }}</p> @enderror
                 @error('keputusan') <p class="mt-2 text-[12px] text-red-600">{{ $message }}</p> @enderror
-                <x-wadir2.modal-memo :action="route($prefixRute.'.pembayaran.keputusan', $paket['id'])" />
+                <x-wadir2.modal-memo :action="route($prefixRute.'.pembayaran.keputusan', $paket['id'])" pesan />
             </form>
 
-            <details class="rounded-xl border border-gray-200 bg-white p-4">
-                <summary class="cursor-pointer text-[13px] font-semibold text-gray-700">Kembalikan ke PPBJ (perlu revisi)</summary>
-                <form method="POST" action="{{ route($prefixRute.'.pembayaran.keputusan', $paket['id']) }}" class="mt-3 space-y-3">
-                    @csrf
-                    <input type="hidden" name="paket_id" value="{{ $paket['id'] }}">
-                    <input type="hidden" name="keputusan" value="revisi">
-                    <textarea name="alasan_persetujuan" rows="3" required placeholder="Tuliskan bagian yang perlu diperbaiki"
-                              class="w-full rounded-lg border border-gray-200 p-3 text-[13px] outline-none focus:border-tosca-900">{{ old('alasan_persetujuan') }}</textarea>
-                    @error('alasan_persetujuan') <p class="text-[12px] text-red-600">{{ $message }}</p> @enderror
-                    <button type="submit" class="h-9 w-full rounded-lg border border-[#d4515f] text-[13px] font-semibold text-[#b4232c] transition hover:bg-[#fde1df]">Kembalikan ke PPBJ</button>
-                </form>
-            </details>
         @endif
     </div>
 </div>

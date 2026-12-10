@@ -63,18 +63,7 @@
             @endif
             @if ($bisaKirim)
                 <div class="mt-4">
-                    <x-ppbj.zona-unggah name="dokumen_pembayaran" judul="Unggah dokumen pendukung proses" />
-                </div>
-                <div class="mt-3 flex items-end gap-3">
-                    <div class="flex-1">
-                        <label for="jenis_dokumen" class="mb-1.5 block text-[11px] font-medium text-gray-700">Jenis Dokumen</label>
-                        <select id="jenis_dokumen" name="jenis_dokumen" class="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-[13px] outline-none focus:border-tosca-600">
-                            @foreach ($pembayaran['opsi_jenis_dokumen'] as $opsi)
-                                <option value="{{ $opsi }}">{{ $opsi }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <button type="submit" name="aksi" value="unggah" class="h-10 rounded-lg border border-tosca-900 bg-white px-5 text-[13px] font-semibold text-tosca-900 transition hover:bg-[#eef5f6]">Simpan Dokumen</button>
+                    <x-ppbj.zona-unggah name="dokumen_pembayaran" judul="Unggah dokumen pembayaran (invoice, kuitansi, BAST, dll.)" :wajib="empty($pembayaran['dokumen_unggah'])" />
                 </div>
             @endif
 
@@ -107,12 +96,16 @@
                     ['Termin', $pembayaran['termin'] . ' dari ' . $pembayaran['jumlah_termin']],
                     ['Nomor Kontrak', $pembayaran['kontrak']],
                     ['Nilai Pengadaan', $pembayaran['nilai']],
-                    ['Jumlah Dokumen', count($pembayaran['dokumen_unggah']).' dokumen'],
+                    ['Dokumen Tersimpan', count($pembayaran['dokumen_unggah']).' dokumen + berkas baru yang dipilih'],
                 ]" />
         @endif
     </form>
 </div>
 
 <p class="mt-6 text-[11px] text-gray-500">SIMPATIK-PBJ · Tahun Anggaran {{ now()->format('Y') }} · Akses dan tindakan mengikuti kewenangan peran.</p>
+
+<div class="mt-6">
+    <x-ppbj.pesan-persetujuan :pesan="$pembayaran['pesan_persetujuan'] ?? []" />
+</div>
 
 @endsection

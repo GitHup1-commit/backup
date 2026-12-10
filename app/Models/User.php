@@ -61,6 +61,18 @@ class User extends Authenticatable
         ];
     }
 
+    /** Email untuk reset kata sandi (kolom kustom Email_user) */
+    public function getEmailForPasswordReset(): string
+    {
+        return (string) $this->Email_user;
+    }
+
+    /** Alamat email untuk notifikasi via mail */
+    public function routeNotificationForMail(): string
+    {
+        return (string) $this->Email_user;
+    }
+
     /**
      * Menetapkan password sekaligus membuat fingerprint unik.
      */

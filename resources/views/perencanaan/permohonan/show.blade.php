@@ -90,7 +90,7 @@
                 <div class="rounded-lg border border-gray-200 bg-[#f8fafc] p-4">
                     <div class="mb-3 flex items-center justify-between">
                         <span class="text-[13px] font-bold text-gray-800">
-                            Alokasi {{ $alokasi['urutan'] }}
+                            MAK {{ $alokasi['urutan'] }}
                         </span>
 
                         <span class="rounded-md bg-[#e8f3f5] px-2 py-1 text-[11px] font-semibold text-tosca-900">
@@ -113,30 +113,25 @@
                             </p>
                         </div>
 
-                        <div>
-                            <p class="text-[11px] font-semibold text-gray-500">Jumlah Alokasi</p>
-                            <p class="text-[15px] font-bold text-tosca-900">
-                                Rp {{ $alokasi['jumlah_alokasi'] }}
-                            </p>
-                        </div>
+
                     </div>
                 </div>
             @endforeach
         </div>
 
         <div class="mt-4 flex items-center justify-between border-t border-gray-200 pt-4">
-            <span class="text-[13px] font-bold text-gray-800">Total Alokasi</span>
+            <span class="text-[13px] font-bold text-gray-800">Nilai Anggaran Permohonan</span>
             <span class="text-[16px] font-bold text-tosca-900">
-                Rp {{ $permohonan['total_alokasi'] }}
+                {{ $permohonan['total_anggaran'] }}
             </span>
         </div>
     @else
         <div class="mt-4 rounded-lg border border-dashed border-gray-300 p-5 text-center">
             <p class="text-[13px] font-semibold text-gray-700">
-                Belum ada pembagian anggaran
+                Belum ada MAK dipilih
             </p>
             <p class="mt-1 text-[12px] text-gray-500">
-                Silakan lakukan pembagian anggaran melalui menu Pembagian MAK.
+                Pilih MAK melalui tombol Pembagian MAK.
             </p>
         </div>
     @endif
@@ -149,7 +144,7 @@
         </a>
 
         <form method="POST" action="{{ route('perencanaan.permohonan.keputusan', $permohonan['id']) }}" class="mt-3"
-              onsubmit="return confirm('Tetapkan MAK dan teruskan permohonan ke Wadir 2 & PPK untuk memo?')">
+              data-konfirmasi="Tetapkan MAK dan teruskan permohonan ke Wadir 2 & PPK untuk memo?">
             @csrf
             <input type="hidden" name="permohonan_id" value="{{ $permohonan['id'] }}">
             <button type="submit" @disabled(! $permohonan['alokasi_lengkap'])
@@ -157,7 +152,7 @@
                 Tetapkan MAK
             </button>
             @unless ($permohonan['alokasi_lengkap'])
-                <p class="mt-2 text-[12px] text-[#b26b00]">Lengkapi Pembagian MAK dulu: setiap alokasi wajib ber-MAK dan totalnya sama dengan nilai permohonan.</p>
+                <p class="mt-2 text-[12px] text-[#b26b00]">Pilih minimal satu MAK dulu melalui Pembagian MAK.</p>
             @endunless
             @error('keputusan') <p class="mt-2 text-[12px] text-red-600">{{ $message }}</p> @enderror
         </form>

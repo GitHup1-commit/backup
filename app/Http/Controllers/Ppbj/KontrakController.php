@@ -31,9 +31,9 @@ class KontrakController extends Controller
 
         return view('ppbj.kontrak.index', [
             'ringkasan' => [
-                ['jumlah' => $semua->where('status', 'tinjauan')->count(), 'label' => "Perlu\nUnggah"],
-                ['jumlah' => $semua->where('status', 'diproses')->count(), 'label' => "Kontrak\nAktif"],
-                ['jumlah' => $semua->where('status', 'selesai')->count(), 'label' => "Kontrak\nSelesai"],
+                ['jumlah' => $semua->where('status', 'tinjauan')->count(), 'status' => 'tinjauan', 'label' => "Perlu\nUnggah"],
+                ['jumlah' => $semua->where('status', 'diproses')->count(), 'status' => 'diproses', 'label' => "Kontrak\nAktif"],
+                ['jumlah' => $semua->where('status', 'selesai')->count(), 'status' => 'selesai', 'label' => "Kontrak\nSelesai"],
             ],
         ] + $daftar);
     }
@@ -62,33 +62,41 @@ class KontrakController extends Controller
     public function update(Request $request, int $id)
     {
         $pengadaan = Pengadaan::with('dokumen')->findOrFail($id);
-        $adaDokumen = $pengadaan->dokumen->whereIn('Kategori_dokumen', ['Surat Kontrak', 'SPK', 'Surat Pesanan'])->isNotEmpty();
+        $adaDokumen = $pengadaan->dokumen->whereIn('Kategori_dokumen', ['Surat Kontrak', 'SPK', 'Surat Pesanan', 'Kwitansi'])->isNotEmpty();
 
         $data = $request->validate([
-            'dokumen_resmi' => [$adaDokumen ? 'nullable' : 'required', 'file', 'mimes:pdf,xlsx,jpg,jpeg', 'max:10240'],
+            'dokumen_resmi' => [$adaDokumen ? 'nullable' : 'required', 'array', 'max:10'],
+            'dokumen_resmi.*' => ['file', 'mimes:pdf,xlsx,jpg,jpeg', 'max:10240'],
             'nomor_dokumen' => ['required', 'string', 'max:255'],
-            'jenis_dokumen' => ['required', Rule::in(['Surat Kontrak', 'SPK', 'Surat Pesanan'])],
-            'nilai' => ['required', 'string', 'max:30'],
-            'status' => ['required', Rule::in(['Kontrak Terbit', 'Menunggu Pengiriman'])],
+            'jenis_dokumen' => ['required', Rule::in(['Surat Kontrak', 'SPK', 'Surat Pesanan', 'Kwitansi'])],
             'tanggal_terbit' => ['required', 'date'],
-            'tanggal_mulai' => ['required', 'date', 'after_or_equal:tanggal_terbit'],
-            'target_pengiriman' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
+            'target_pengiriman' => ['required', 'date', 'after_or_equal:tanggal_terbit'],
             'tanggal_pengingat' => ['required', 'date', 'before_or_equal:target_pengiriman'],
-            'jumlah_termin' => ['required', Rule::in(['1', '2'])],
-            'termin_1_nominal' => ['required', 'string', 'max:30'],
-            'termin_1_tanggal' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
-            'termin_2_nominal' => ['required_if:jumlah_termin,2', 'nullable', 'string', 'max:30'],
-            'termin_2_tanggal' => ['required_if:jumlah_termin,2', 'nullable', 'date', 'after_or_equal:termin_1_tanggal'],
+            // Termin pembayaran: satu atau lebih baris (nominal + jatuh tempo)
+            'termin' => ['required', 'array', 'min:1', 'max:12'],
+            'termin.*.nominal' => ['required', 'string', 'max:30'],
+            'termin.*.tanggal' => ['required', 'date', 'after_or_equal:tanggal_terbit'],
         ], [
+            'termin.*.nominal.required' => 'Nominal setiap termin wajib diisi.',
+            'termin.*.tanggal.required' => 'Jatuh tempo setiap termin wajib diisi.',
+            'termin.*.tanggal.after_or_equal' => 'Jatuh tempo termin tidak boleh sebelum tanggal terbit.',
             'dokumen_resmi.required' => 'Dokumen kontrak/SPK wajib diunggah.',
             'tanggal_pengingat.before_or_equal' => 'Tanggal pengingat tidak boleh melewati target pengiriman.',
         ]);
 
-        $nilai = Format::angka($data['nilai']);
-        $jumlahTermin = (int) $data['jumlah_termin'];
-        $termin = [1 => Format::angka($data['termin_1_nominal'])];
-        if ($jumlahTermin === 2) {
-            $termin[2] = Format::angka($data['termin_2_nominal']);
+        // Nilai kontrak = nilai paket; status kontrak otomatis
+        $nilai = (int) round((float) ($pengadaan->Nominal_harga_akhir ?? $pengadaan->Nominal_anggaran));
+        $daftarTermin = array_values($data['termin']);
+        $jumlahTermin = count($daftarTermin);
+        $termin = [];
+        foreach ($daftarTermin as $i => $t) {
+            $termin[$i + 1] = Format::angka($t['nominal']);
+        }
+        $jatuhTempoTermin = collect($daftarTermin)->mapWithKeys(fn ($t, $i) => [$i + 1 => $t['tanggal']])->all();
+        for ($ke = 2; $ke <= $jumlahTermin; $ke++) {
+            if ($jatuhTempoTermin[$ke] < $jatuhTempoTermin[$ke - 1]) {
+                throw ValidationException::withMessages(['termin' => "Jatuh tempo termin {$ke} tidak boleh sebelum termin " . ($ke - 1) . '.']);
+            }
         }
 
         if ($nilai <= 0 || $nilai > (float) $pengadaan->Nominal_anggaran) {
@@ -96,13 +104,14 @@ class KontrakController extends Controller
         }
 
         if (min($termin) <= 0 || array_sum($termin) !== $nilai) {
-            throw ValidationException::withMessages(['termin_1_nominal' => 'Jumlah nominal termin harus sama dengan nilai kontrak (' . Format::rupiah($nilai) . ').']);
+            throw ValidationException::withMessages(['termin' => 'Jumlah nominal termin harus sama dengan nilai kontrak (' . Format::rupiah($nilai) . ').']);
         }
 
-        $path = $request->hasFile('dokumen_resmi') ? \App\Support\Unggah::simpan($request->file('dokumen_resmi'), 'dokumen/kontrak') : null;
+        $daftarPath = \App\Support\Unggah::simpanSemua($request, 'dokumen_resmi', 'dokumen/kontrak');
+        $path = $daftarPath[0] ?? null;
 
         try {
-            $p = DB::transaction(function () use ($id, $data, $nilai, $termin, $jumlahTermin, $path) {
+            $p = DB::transaction(function () use ($id, $data, $nilai, $termin, $jumlahTermin, $jatuhTempoTermin, $path, $daftarPath) {
                 $p = Alur::kunciPaket($id);
 
                 if (! in_array($p->Status_pengadaan, [Alur::P_KONTRAK, Alur::P_PENGIRIMAN], true)) {
@@ -115,9 +124,10 @@ class KontrakController extends Controller
                     'Nomor_kontrak' => $data['nomor_dokumen'],
                     'Jenis_dokumen_kontrak' => $data['jenis_dokumen'],
                     'Nominal_harga_akhir' => $nilai,
-                    'Status_kontrak' => $data['status'],
+                    'Status_kontrak' => 'Kontrak Terbit',
                     'Tanggal_terbit_kontrak' => $data['tanggal_terbit'],
-                    'Tanggal_mulai' => $data['tanggal_mulai'],
+                    // Nomor pengadaan berurut (angka) diberikan otomatis oleh sistem
+                    'Nomor_pengadaan' => $p->Nomor_pengadaan ?: \App\Support\Ppbj\DataPpbj::nomorPengadaanBerikutnya(),
                     'Target_pengiriman' => $data['target_pengiriman'],
                     'Tanggal_pengingat' => $data['tanggal_pengingat'],
                     'Jumlah_termin' => $jumlahTermin,
@@ -132,13 +142,15 @@ class KontrakController extends Controller
                 }
 
                 if ($path) {
-                    DokumenFile::create([
-                        'Id_pengadaan' => $p->Id_pengadaan,
-                        'Id_pengajuan' => $p->Id_pengajuan,
-                        'Tanggal_dokumen' => now()->toDateString(),
-                        'File_path' => $path,
-                        'Kategori_dokumen' => $data['jenis_dokumen'],
-                    ]);
+                    foreach ($daftarPath as $path) {
+                        DokumenFile::create([
+                            'Id_pengadaan' => $p->Id_pengadaan,
+                            'Id_pengajuan' => $p->Id_pengajuan,
+                            'Tanggal_dokumen' => now()->toDateString(),
+                            'File_path' => $path,
+                            'Kategori_dokumen' => $data['jenis_dokumen'],
+                        ]);
+                    }
                 }
 
                 // Pengingat H-2 (FR-21): pengiriman barang dan jatuh tempo setiap termin
@@ -165,7 +177,7 @@ class KontrakController extends Controller
                 }
 
                 foreach ($termin as $ke => $nominal) {
-                    $jatuhTempo = Carbon::parse($data['termin_' . $ke . '_tanggal']);
+                    $jatuhTempo = Carbon::parse($jatuhTempoTermin[$ke]);
                     Reminder::where('Id_pengadaan', $p->Id_pengadaan)->where('Termin_ke', $ke)->delete();
                     Reminder::create([
                         'Id_pengadaan' => $p->Id_pengadaan,
@@ -194,7 +206,7 @@ class KontrakController extends Controller
             });
         } catch (\Throwable $e) {
             if ($path) {
-                Storage::disk('public')->delete($path);
+                Storage::disk('public')->delete($daftarPath);
             }
             throw $e;
         }

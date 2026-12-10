@@ -87,27 +87,6 @@
             Field: pembayaran_id. Server wajib memeriksa paket sudah disetujui PPK dan Wadir 2 sebelum mencatat perintah atas nama penerbit
             dan meneruskannya ke Keuangan.
         --}}
-        <!-- Dokumen legal vendor (FR-26): dilengkapi PPBJ setelah Wadir 2 dan PPK menyetujui, sebelum perintah diterbitkan -->
-        <section class="rounded-2xl border border-gray-100 bg-white px-6 pb-6 pt-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-            <h2 class="text-[16px] font-bold leading-6">Dokumen Legal Vendor</h2>
-            <p class="mt-1 text-[12px] text-gray-500">NIB, NPWP, rekening, atau akta vendor. Wajib minimal satu sebelum perintah diterbitkan.</p>
-            <ul class="mt-3 space-y-3">
-                @forelse ($pembayaran['dokumen_legal'] as $dokumen)
-                    <x-ppbj.berkas :judul="$dokumen['judul']" :keterangan="$dokumen['keterangan']" :href="$dokumen['url'] ?? '#'" />
-                @empty
-                    <li class="rounded-lg border border-dashed border-gray-300 px-3 py-3 text-center text-[12px] text-gray-500">Belum ada dokumen legal vendor.</li>
-                @endforelse
-            </ul>
-            @if ($pembayaran['bisa_terbit'])
-                <form method="POST" action="{{ route('ppbj.pembayaran.legal', $pembayaran['id']) }}" enctype="multipart/form-data" class="mt-4">
-                    @csrf
-                    <x-ppbj.zona-unggah name="dokumen_legal" judul="Unggah dokumen legal vendor" wajib />
-                    <div class="mt-3 flex justify-end">
-                        <button type="submit" class="h-10 rounded-lg border border-tosca-900 bg-white px-5 text-[13px] font-semibold text-tosca-900 transition hover:bg-[#eef5f6]">Simpan Dokumen Legal</button>
-                    </div>
-                </form>
-            @endif
-        </section>
 
         <form method="POST" action="{{ route('ppbj.pembayaran.terbitkan', $pembayaran['id']) }}">
             @csrf
@@ -148,5 +127,9 @@
 </div>
 
 <p class="mt-6 text-[11px] text-gray-500">SIMPATIK-PBJ · Tahun Anggaran {{ now()->format('Y') }} · Akses dan tindakan mengikuti kewenangan peran.</p>
+
+<div class="mt-6">
+    <x-ppbj.pesan-persetujuan :pesan="$pembayaran['pesan_persetujuan'] ?? []" />
+</div>
 
 @endsection

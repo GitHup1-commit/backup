@@ -30,7 +30,7 @@
     {{--
         Action: route keuangan.pembayaran.realisasi ("Kirim Bukti Penerimaan"). Satu form multipart membungkus kedua kolom, sehingga
         field Realisasi Pembayaran dan berkas bukti transfer terkirim bersamaan.
-        Field: pembayaran_id, tanggal_pembayaran, jumlah_dibayar, catatan, bukti_transfer (file pdf/jpg maks 5 MB), pernyataan_dana (checkbox).
+        Field: pembayaran_id, tanggal_pembayaran, jumlah_dibayar, catatan, bukti_transfer[] (satu atau lebih file pdf/jpg maks 5 MB), pernyataan_dana (checkbox).
         Validasi ulang tipe dan ukuran berkas di server; tolak jika pernyataan_dana tidak dicentang.
     --}}
     <form id="form-realisasi" method="POST" action="{{ route('keuangan.pembayaran.realisasi', $pembayaran['id']) }}" enctype="multipart/form-data">
@@ -86,6 +86,23 @@
                     <input id="jumlah_dibayar" name="jumlah_dibayar" type="text" inputmode="numeric" required value="{{ $pembayaran['jumlah_dibayar'] }}"
                            class="h-[50px] w-full rounded-lg border border-dashed border-gray-300 bg-[#fafbfc] px-4 text-[11px] text-gray-900 outline-none transition focus:border-tosca-600 focus:ring-2 focus:ring-tosca-600/20">
 
+                    <!-- Nilai bruto (sebelum potongan) dan netto (yang ditransfer) -->
+                    <div class="mt-[18px] grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="nilai_bruto" class="mb-[10px] block text-[11px] font-medium leading-4 text-gray-800">Nilai Bruto *</label>
+                            <input id="nilai_bruto" name="nilai_bruto" type="text" inputmode="numeric" required value="{{ $pembayaran['nilai_bruto'] }}" placeholder="Rp"
+                                   class="nilai-uang h-[50px] w-full rounded-lg border border-dashed border-gray-300 bg-[#fafbfc] px-4 text-[11px] text-gray-900 outline-none transition focus:border-tosca-600 focus:ring-2 focus:ring-tosca-600/20">
+                        </div>
+                        <div>
+                            <label for="nilai_netto" class="mb-[10px] block text-[11px] font-medium leading-4 text-gray-800">Nilai Netto *</label>
+                            <input id="nilai_netto" name="nilai_netto" type="text" inputmode="numeric" required value="{{ $pembayaran['nilai_netto'] }}" placeholder="Rp"
+                                   class="nilai-uang h-[50px] w-full rounded-lg border border-dashed border-gray-300 bg-[#fafbfc] px-4 text-[11px] text-gray-900 outline-none transition focus:border-tosca-600 focus:ring-2 focus:ring-tosca-600/20">
+                        </div>
+                    </div>
+                    <p class="mt-1.5 text-[10px] text-gray-500">Bruto = nilai sebelum potongan pajak; Netto = nilai yang ditransfer ke penyedia.</p>
+                    @error('nilai_netto') <p class="mt-1 text-[11px] text-red-600">{{ $message }}</p> @enderror
+                    @error('nilai_bruto') <p class="mt-1 text-[11px] text-red-600">{{ $message }}</p> @enderror
+
                     <label for="catatan" class="mb-[10px] mt-[18px] block text-[11px] font-medium leading-4 text-gray-800">Catatan</label>
                     <!-- Catatan opsional: kosong secara default -->
                     <textarea id="catatan" name="catatan" rows="2" placeholder="Tambahkan catatan pembayaran (opsional)..."
@@ -122,13 +139,8 @@
                     <h2 class="text-[15px] font-bold leading-6">Konfirmasi Realisasi Bayar</h2>
 
                     <!-- Zona unggah: garis putus-putus; mendukung tarik-dan-lepas (drag and drop) maupun klik untuk memilih berkas -->
-                    <label for="bukti_transfer" id="zona-bukti"
-                           class="mt-4 flex h-[117px] cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-gray-300 bg-white text-center transition hover:bg-[#f7fbfb] focus-within:ring-2 focus-within:ring-tosca-600/30">
-                        <svg class="h-5 w-5 text-brand-800" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" /></svg>
-                        <span id="nama-berkas-bukti" class="mt-[10px] max-w-full truncate px-3 text-[12px] font-bold leading-4">Bukti Transfer / Bukti Pencairan</span>
-                        <span class="mt-[6px] text-[10px] leading-3 text-gray-500">Format PDF/JPG, maks 5MB</span>
-                        <input id="bukti_transfer" name="bukti_transfer" type="file" accept=".pdf,.jpg,.jpeg" class="sr-only">
-                    </label>
+                    <x-unggah-berkas class="mt-4" name="bukti_transfer" wajib accept=".pdf,.jpg,.jpeg"
+                                     judul="Unggah Bukti Transfer" petunjuk="Boleh lebih dari satu berkas · PDF/JPG · Maks. 5 MB per berkas" />
 
                     <!-- Pesan kesalahan: tersembunyi sampai berkas tidak valid / pernyataan belum dicentang -->
                     <p id="galat-bukti" class="mt-2 hidden items-center gap-1.5 rounded-md border border-[#f5c2c2] bg-[#fef2f2] px-2.5 py-[7px] text-[11px] font-semibold leading-4 text-[#e5484d]" role="alert"></p>
@@ -151,48 +163,14 @@
     <script>
         (function () {
             const form = document.getElementById('form-realisasi');
-            const zona = document.getElementById('zona-bukti');
-            const input = document.getElementById('bukti_transfer');
-            const nama = document.getElementById('nama-berkas-bukti');
+            const input = form.querySelector('input[name="bukti_transfer[]"]');
             const galat = document.getElementById('galat-bukti');
             const pernyataan = form.querySelector('input[name="pernyataan_dana"]');
-
-            const EKSTENSI = ['pdf', 'jpg', 'jpeg'];
-            const MAKS_BYTE = 5 * 1024 * 1024;
-            const TEKS_AWAL = 'Bukti Transfer / Bukti Pencairan';
-
-            const tampilkanGalat = (pesan) => { galat.textContent = pesan; galat.classList.remove('hidden'); galat.classList.add('flex'); };
-            const sembunyikanGalat = () => { galat.classList.add('hidden'); galat.classList.remove('flex'); };
-
-            // Memeriksa berkas terpilih; berkas tidak valid langsung dikosongkan
-            const perbarui = () => {
-                sembunyikanGalat();
-                const berkas = input.files[0];
-                if (!berkas) { nama.textContent = TEKS_AWAL; return; }
-
-                const ekstensi = berkas.name.split('.').pop().toLowerCase();
-                let pesan = '';
-                if (!EKSTENSI.includes(ekstensi)) pesan = 'Format berkas harus PDF atau JPG.';
-                else if (berkas.size > MAKS_BYTE) pesan = 'Ukuran berkas maksimal 5 MB.';
-
-                if (pesan !== '') { input.value = ''; nama.textContent = TEKS_AWAL; tampilkanGalat(pesan); return; }
-                nama.textContent = berkas.name;
-            };
-
-            input.addEventListener('change', perbarui);
-
-            // Tarik-dan-lepas: berkas yang dijatuhkan di zona dimasukkan ke input file asli
-            ['dragenter', 'dragover'].forEach((n) => zona.addEventListener(n, (e) => { e.preventDefault(); zona.classList.add('bg-[#e8f3f5]'); }));
-            ['dragleave', 'drop'].forEach((n) => zona.addEventListener(n, (e) => { e.preventDefault(); zona.classList.remove('bg-[#e8f3f5]'); }));
-            zona.addEventListener('drop', (e) => {
-                if (e.dataTransfer.files.length === 0) return;
-                input.files = e.dataTransfer.files;
-                perbarui();
-            });
+            const tampilkanGalat = (pesan) => { if (!galat) return; galat.textContent = pesan; galat.classList.remove('hidden'); galat.classList.add('flex'); };
 
             form.addEventListener('submit', (e) => {
-                if (!input.files[0]) { e.preventDefault(); tampilkanGalat('Bukti transfer wajib diunggah.'); return; }
-                if (!pernyataan.checked) { e.preventDefault(); tampilkanGalat('Pernyataan dana wajib dicentang.'); return; }
+                if (!input.files.length) { e.preventDefault(); e.stopImmediatePropagation(); tampilkanGalat('Bukti transfer wajib diunggah.'); return; }
+                if (!pernyataan.checked) { e.preventDefault(); e.stopImmediatePropagation(); tampilkanGalat('Pernyataan dana wajib dicentang.'); return; }
 
                 if (form.getAttribute('action') === '') e.preventDefault();
             });
@@ -309,4 +287,13 @@
     <p class="mt-6 text-[10px] leading-4 text-gray-500">SIMPATIK-PBJ · Tahun Anggaran 2026 · Akses dan tindakan mengikuti kewenangan peran.</p>
 @endif
 
+@push('skrip')
+<script>
+    // Format ribuan pada isian bruto/netto
+    document.querySelectorAll('.nilai-uang').forEach(el => el.addEventListener('input', () => {
+        const n = Number(el.value.replace(/[^0-9]/g, ''));
+        el.value = n ? n.toLocaleString('id-ID') : '';
+    }));
+</script>
+@endpush
 @endsection

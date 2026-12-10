@@ -19,6 +19,18 @@ class Unggah
         return $berkas->storeAs(trim($folder, '/').'/'.now()->format('YmdHis').'-'.Str::lower(Str::random(6)), $nama, $disk);
     }
 
+    /**
+     * Simpan semua file dari satu isian unggah (boleh satu file atau banyak: name="x[]").
+     * @return string[] daftar path tersimpan (kosong bila tidak ada file)
+     */
+    public static function simpanSemua(\Illuminate\Http\Request $request, string $nama, string $folder, string $disk = 'public'): array
+    {
+        $berkas = $request->file($nama);
+        $berkas = $berkas === null ? [] : (is_array($berkas) ? $berkas : [$berkas]);
+
+        return array_values(array_map(fn (UploadedFile $b) => self::simpan($b, $folder, $disk), array_filter($berkas)));
+    }
+
     public static function namaAman(?string $nama, ?string $ekstensiCadangan = null): string
     {
         $nama = str_replace(['/', '\\', "\0"], '-', (string) $nama);

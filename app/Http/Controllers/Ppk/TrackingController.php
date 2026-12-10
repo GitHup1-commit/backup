@@ -13,7 +13,7 @@ class TrackingController extends Controller
     use \App\Http\Controllers\Concerns\FilterDaftar;
 
     /** Status yang boleh dipakai pada filter tabel Daftar Pengajuan */
-    private const FILTER_STATUS = ['revisi', 'diproses', 'selesai', 'draft', 'ditolak', 'pembayaran'];
+    private const FILTER_STATUS = ['revisi', 'diproses', 'selesai', 'draft', 'ditolak', 'pembayaran', 'tahap-permohonan', 'tahap-pengadaan', 'tahap-dokumentasi', 'tahap-pembayaran'];
 
 
     /**
@@ -26,10 +26,10 @@ class TrackingController extends Controller
 
         return view('ppk.tracking.index', [
             'ringkasan' => [
-                ['jumlah' => $semua->where('tahap', '<=', 5)->count(), 'label' => 'Permohonan'],
-                ['jumlah' => $semua->whereIn('tahap', [6, 7])->count(), 'label' => 'Pengadaan'],
-                ['jumlah' => $semua->where('tahap', 8)->count(), 'label' => "Dokumentasi\nBukti"],
-                ['jumlah' => $semua->whereIn('tahap', [9, 10])->count(), 'label' => 'Pembayaran'],
+                ['jumlah' => $semua->where('tahap', '<=', 5)->count(), 'status' => 'tahap-permohonan', 'label' => 'Permohonan'],
+                ['jumlah' => $semua->whereIn('tahap', [6, 7])->count(), 'status' => 'tahap-pengadaan', 'label' => 'Pengadaan'],
+                ['jumlah' => $semua->where('tahap', 8)->count(), 'status' => 'tahap-dokumentasi', 'label' => "Dokumentasi\nBukti"],
+                ['jumlah' => $semua->whereIn('tahap', [9, 10])->count(), 'status' => 'tahap-pembayaran', 'label' => 'Pembayaran'],
             ],
             'pengajuan'      => $daftar['baris'],
             'totalPengajuan' => $daftar['total'],
@@ -42,7 +42,7 @@ class TrackingController extends Controller
     /** Detail Tracking: informasi pengadaan (kiri) dan alur perjalanan 10 tahap (kanan) */
     public function show(int $id)
     {
-        $pengajuan = DataTracking::cari($id);
+        $pengajuan = DataTracking::cari($id, request("paket"));
         abort_if($pengajuan === null, 404);
 
         return view('ppk.tracking.show', ['pengajuan' => $pengajuan]);

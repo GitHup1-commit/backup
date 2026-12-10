@@ -23,6 +23,7 @@ Route::prefix('ppbj')
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // Metode Pengadaan (satu halaman, tampilan menyesuaikan status: diproses/selesai = form, revisi = + Permintaan Perbaikan, tinjauan = hanya-baca)
+    Route::get('/pengadaan', [PengadaanController::class, 'index'])->name('pengadaan.index');
     Route::get('/pengadaan/{id}', [PengadaanController::class, 'show'])->whereNumber('id')->name('pengadaan.show');
 
     // Simpan pencatatan metode dan informasi pengadaan PPBJ.
@@ -31,6 +32,8 @@ Route::prefix('ppbj')
     // Pembentukan paket pengadaan berdasarkan alokasi MAK.
     Route::get('/paket', [PaketPengadaanController::class, 'index'])->name('paket.index');
     Route::post('/paket', [PaketPengadaanController::class, 'store'])->name('paket.store');
+    Route::get('/paket/alokasi/{id}', [PaketPengadaanController::class, 'split'])->whereNumber('id')->name('paket.split');
+    Route::post('/paket/alokasi/{id}', [PaketPengadaanController::class, 'simpanSplit'])->whereNumber('id')->name('paket.split.simpan');
     Route::delete('/paket/{id}', [PaketPengadaanController::class, 'destroy'])->whereNumber('id')->name('paket.destroy');
 
     // Lihat Permohonan: memakai ulang tampilan Detail Permohonan (komponen ppk.tracking.tahap.memo) dengan layout PPBJ
@@ -47,7 +50,6 @@ Route::prefix('ppbj')
     Route::get('/pembayaran', [PembayaranController::class, 'index'])->name('pembayaran.index');
     Route::get('/pembayaran/{id}', [PembayaranController::class, 'show'])->whereNumber('id')->name('pembayaran.show');
     Route::post('/pembayaran/{id}/kirim', [PembayaranController::class, 'kirim'])->whereNumber('id')->name('pembayaran.kirim');
-    Route::post('/pembayaran/{id}/legal', [PembayaranController::class, 'legal'])->whereNumber('id')->name('pembayaran.legal');
     Route::post('/pembayaran/{id}/terbitkan', [PembayaranController::class, 'terbitkan'])->whereNumber('id')->name('pembayaran.terbitkan');
 
     // Notifikasi (komponen x-notifikasi-panel dipakai bersama role lain) + aksi tandai dibaca

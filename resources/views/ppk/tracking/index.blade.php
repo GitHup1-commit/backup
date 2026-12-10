@@ -36,16 +36,7 @@
 <!-- ===================== GRID KARTU RINGKASAN (4 kolom: Permohonan, Pengadaan, Dokumentasi Bukti, Pembayaran) ===================== -->
 <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
     @foreach ($ringkasan as $kartu)
-        <!-- Satu kartu statistik: angka besar di kiri, label rata kiri di pojok kanan atas, hiasan gelombang di kanan bawah -->
-        <div class="relative h-[104px] overflow-hidden rounded-xl border border-gray-100 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-            <p class="absolute left-[26px] top-1/2 -translate-y-1/2 text-[56px] font-bold leading-none">{{ $kartu['jumlah'] }}</p>
-            <p class="absolute right-5 top-[18px] whitespace-pre-line text-left text-[18px] font-medium leading-[22px] text-gray-600">{{ $kartu['label'] }}</p>
-
-            <!-- Hiasan gelombang tosca di pojok kanan bawah kartu (murni dekorasi) -->
-            <svg class="pointer-events-none absolute bottom-0 right-0 h-[48px] w-[118px]" viewBox="0 0 118 48" fill="none" aria-hidden="true">
-                <path d="M0 48 C40 46 72 38 118 0 L118 48 Z" fill="#57818d"/>
-            </svg>
-        </div>
+        <x-kartu-statistik :jumlah="$kartu['jumlah']" :label="$kartu['label']" :status="$kartu['status'] ?? null" :url="$kartu['url'] ?? null" />
     @endforeach
 </section>
 

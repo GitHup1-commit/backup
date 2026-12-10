@@ -29,10 +29,10 @@ class DashboardController extends Controller
 
         return view($this->view, [
             'ringkasan' => [
-                ['jumlah' => $semua->count(), 'label' => "Dokumen\nDitugaskan"],
-                ['jumlah' => $semua->where('status', 'diproses')->count(), 'label' => "Menunggu\nReview / TTD"],
-                ['jumlah' => $semua->where('status', 'ditolak')->count(), 'label' => "Perlu\nDirevisi"],
-                ['jumlah' => $semua->where('status', 'selesai')->count(), 'label' => "Selesai\nTinjauan"],
+                ['jumlah' => $semua->count(), 'status' => '', 'label' => "Dokumen\nDitugaskan"],
+                ['jumlah' => $semua->where('status', 'diproses')->count(), 'status' => 'diproses', 'label' => "Menunggu\nReview / TTD"],
+                ['jumlah' => $semua->where('status', 'ditolak')->count(), 'status' => 'ditolak', 'label' => "Perlu\nDirevisi"],
+                ['jumlah' => $semua->where('status', 'selesai')->count(), 'status' => 'selesai', 'label' => "Selesai\nTinjauan"],
             ],
             'permohonan'      => $daftar['baris'],
             'totalPermohonan' => $daftar['total'],

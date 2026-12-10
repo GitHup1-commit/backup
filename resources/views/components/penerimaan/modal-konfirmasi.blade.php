@@ -5,7 +5,7 @@
     Props:
       nomorSpk : nomor SPK penerimaan yang dikonfirmasi
 
-    Ringkasan memakai placeholder data-ringkasan="..." yang diisi skrip dari isian form: nama, unit, tanggal, total_item.
+    Ringkasan memakai placeholder data-ringkasan="..." yang diisi skrip dari isian form: nama, tanggal, total_item.
 --}}
 @props(['nomorSpk'])
 
@@ -33,10 +33,6 @@
                 <div class="grid grid-cols-[130px_1fr] gap-x-3">
                     <dt class="text-gray-500">Nama Penerima</dt>
                     <dd class="font-bold text-gray-900" data-ringkasan="nama">-</dd>
-                </div>
-                <div class="grid grid-cols-[130px_1fr] gap-x-3">
-                    <dt class="text-gray-500">Unit / Bagian</dt>
-                    <dd class="font-bold text-gray-900" data-ringkasan="unit">-</dd>
                 </div>
                 <div class="grid grid-cols-[130px_1fr] gap-x-3">
                     <dt class="text-gray-500">Tanggal Penerimaan</dt>

@@ -22,7 +22,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Pembayaran PPBJ: unggah dokumen pembayaran & kirim untuk persetujuan Wadir 2/PPK (FR-25),
- * lengkapi dokumen legal vendor (FR-26), dan terbitkan perintah bayar ke Keuangan (FR-27).
+ * dan terbitkan perintah bayar ke Keuangan (FR-27).
  */
 class PembayaranController extends Controller
 {
@@ -35,11 +35,11 @@ class PembayaranController extends Controller
 
         return view('ppbj.pembayaran.index', [
             'ringkasan' => [
-                ['jumlah' => $semua->where('status', 'tinjauan')->count(), 'label' => "Perlu\nUnggah"],
-                ['jumlah' => $semua->where('status', 'persetujuan')->count(), 'label' => "Menunggu\nPersetujuan"],
-                ['jumlah' => $semua->where('status', 'diproses')->count(), 'label' => "Terbitkan\nPembayaran"],
-                ['jumlah' => $semua->where('status', 'pembayaran')->count(), 'label' => "Menunggu\nPembayaran"],
-                ['jumlah' => $semua->where('status', 'selesai')->count(), 'label' => "Pengadaan\nSelesai"],
+                ['jumlah' => $semua->where('status', 'tinjauan')->count(), 'status' => 'tinjauan', 'label' => "Perlu\nUnggah"],
+                ['jumlah' => $semua->where('status', 'persetujuan')->count(), 'status' => 'persetujuan', 'label' => "Menunggu\nPersetujuan"],
+                ['jumlah' => $semua->where('status', 'diproses')->count(), 'status' => 'diproses', 'label' => "Terbitkan\nPembayaran"],
+                ['jumlah' => $semua->where('status', 'pembayaran')->count(), 'status' => 'pembayaran', 'label' => "Menunggu\nPembayaran"],
+                ['jumlah' => $semua->where('status', 'selesai')->count(), 'status' => 'selesai', 'label' => "Pengadaan\nSelesai"],
             ],
         ] + $daftar);
     }
@@ -67,16 +67,17 @@ class PembayaranController extends Controller
         $unggahSaja = $request->input('aksi') === 'unggah';
 
         $data = $request->validate([
-            'dokumen_pembayaran' => [$unggahSaja ? 'required' : 'nullable', 'file', 'mimes:pdf,xlsx,jpg,jpeg', 'max:10240'],
-            'jenis_dokumen' => ['nullable', Rule::in(['Invoice', 'Kuitansi', 'BAST', 'Surat Jalan', 'Dokumen Pendukung'])],
+            'dokumen_pembayaran' => [$unggahSaja ? 'required' : 'nullable', 'array', 'max:10'],
+            'dokumen_pembayaran.*' => ['file', 'mimes:pdf,xlsx,jpg,jpeg', 'max:10240'],
         ], [
             'dokumen_pembayaran.required' => 'Pilih berkas dokumen pembayaran terlebih dahulu.',
         ]);
 
-        $path = $request->hasFile('dokumen_pembayaran') ? \App\Support\Unggah::simpan($request->file('dokumen_pembayaran'), 'dokumen/pembayaran') : null;
+        $daftarPath = \App\Support\Unggah::simpanSemua($request, 'dokumen_pembayaran', 'dokumen/pembayaran');
+        $path = $daftarPath[0] ?? null;
 
         try {
-            $pesan = DB::transaction(function () use ($id, $data, $path, $unggahSaja) {
+            $pesan = DB::transaction(function () use ($id, $data, $path, $daftarPath, $unggahSaja) {
                 $p = Alur::kunciPaket($id);
 
                 if ($p->Status_pengadaan !== Alur::P_DITERIMA) {
@@ -96,14 +97,16 @@ class PembayaranController extends Controller
                 );
 
                 if ($path) {
-                    DokumenFile::create([
-                        'Id_pengadaan' => $p->Id_pengadaan,
-                        'Id_pengajuan' => $p->Id_pengajuan,
-                        'Id_pembayaran' => $bayar->Id_pembayaran,
-                        'Tanggal_dokumen' => now()->toDateString(),
-                        'File_path' => $path,
-                        'Kategori_dokumen' => $data['jenis_dokumen'] ?? 'Dokumen Pendukung',
-                    ]);
+                    foreach ($daftarPath as $path) {
+                        DokumenFile::create([
+                            'Id_pengadaan' => $p->Id_pengadaan,
+                            'Id_pengajuan' => $p->Id_pengajuan,
+                            'Id_pembayaran' => $bayar->Id_pembayaran,
+                            'Tanggal_dokumen' => now()->toDateString(),
+                            'File_path' => $path,
+                            'Kategori_dokumen' => 'Dokumen Pembayaran',
+                        ]);
+                    }
                 }
 
                 if ($unggahSaja) {
@@ -143,37 +146,12 @@ class PembayaranController extends Controller
             });
         } catch (\Throwable $e) {
             if ($path) {
-                Storage::disk('public')->delete($path);
+                Storage::disk('public')->delete($daftarPath);
             }
             throw $e;
         }
 
         return redirect()->route('ppbj.pembayaran.show', $id)->with('success', $pesan);
-    }
-
-    /** Unggah dokumen legal vendor setelah paket disetujui (FR-26) */
-    public function legal(Request $request, int $id)
-    {
-        $request->validate(['dokumen_legal' => ['required', 'file', 'mimes:pdf,jpg,jpeg', 'max:10240']]);
-
-        $p = Pengadaan::findOrFail($id);
-        abort_unless($p->Status_pengadaan === Alur::P_SIAP_PERINTAH, 422, 'Paket belum disetujui Wadir 2 dan PPK.');
-
-        $bayar = $p->pembayaran()->where('Termin_ke', Alur::terminAktif($p))->firstOrFail();
-        $path = \App\Support\Unggah::simpan($request->file('dokumen_legal'), 'dokumen/pembayaran');
-
-        DokumenFile::create([
-            'Id_pengadaan' => $p->Id_pengadaan,
-            'Id_pengajuan' => $p->Id_pengajuan,
-            'Id_pembayaran' => $bayar->Id_pembayaran,
-            'Tanggal_dokumen' => now()->toDateString(),
-            'File_path' => $path,
-            'Kategori_dokumen' => 'Dokumen Legal Vendor',
-        ]);
-
-        Alur::log('Pembayaran', 'Unggah Dokumen Legal Vendor', "Dokumen legal vendor paket {$p->kode()} diunggah.", $p->Id_pengajuan, $p->Id_pengadaan);
-
-        return back()->with('success', 'Dokumen legal vendor tersimpan.');
     }
 
     /** Terbitkan perintah bayar ke Keuangan (FR-27) */
@@ -192,10 +170,6 @@ class PembayaranController extends Controller
 
                 $termin = Alur::terminAktif($p);
                 $bayar = Pembayaran::where('Id_pengadaan', $p->Id_pengadaan)->where('Termin_ke', $termin)->lockForUpdate()->firstOrFail();
-
-                if (! $bayar->dokumen()->where('Kategori_dokumen', 'Dokumen Legal Vendor')->exists()) {
-                    throw ValidationException::withMessages(['dokumen_legal' => 'Unggah dokumen legal vendor terlebih dahulu.']);
-                }
 
                 $nomor = sprintf('PP/PBJ/%s/%04d-%d', now()->format('Y'), $p->Id_pengadaan, $termin);
                 $user = Auth::user();

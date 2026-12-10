@@ -15,7 +15,7 @@
 
     Action: route('ppbj.kontrak.update', $kontrak['id']).
     Satu form multipart membungkus zona unggah dan Data Dokumen. Field: dokumen_resmi (file pdf/xlsx/jpg maks 10 MB), nomor_dokumen,
-    nomor_pengadaan, nilai, status, tanggal_terbit, tanggal_mulai, target_pengiriman, tanggal_pengingat. Validasi ulang di server.
+    nomor_pengadaan (otomatis), nilai, status, tanggal_terbit, target_pengiriman, tanggal_pengingat. Validasi ulang di server.
 --}}
 
 @php
@@ -35,7 +35,7 @@
         <section class="rounded-2xl border border-gray-100 bg-white px-6 pb-6 pt-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
             <h2 class="text-[16px] font-bold leading-6">Dokumen Resmi *</h2>
             <div class="mt-4">
-                <x-ppbj.zona-unggah name="dokumen_resmi" judul="Unggah Surat Kontrak / SPK / Surat Pesanan" :wajib="empty($kontrak['dokumen'])" />
+                <x-ppbj.zona-unggah name="dokumen_resmi" judul="Unggah Surat Kontrak / SPK / Surat Pesanan / Kwitansi" :wajib="empty($kontrak['dokumen'])" />
                 @if (! empty($kontrak['dokumen']))
                     <p class="mt-2 text-[11px] text-gray-500">Dokumen tersimpan: {{ $kontrak['dokumen'][0]['nama'] ?? '-' }}. Unggah berkas baru hanya bila ingin mengganti.</p>
                 @endif
@@ -54,19 +54,11 @@
                 <input id="nomor_dokumen" name="nomor_dokumen" type="text" required value="{{ $form['nomor_dokumen'] }}" class="{{ $kelasIsian }}">
             </div>
 
-            <!-- Nomor Pengadaan: kode paket yang sedang dikontrakkan -->
+            <!-- Nomor Pengadaan: angka berurut yang diisi otomatis oleh sistem (tidak dapat diubah) -->
             <div>
-                <label for="nomor_pengadaan" class="mb-2 block text-[12px] font-medium leading-4 text-gray-800">Nomor Pengadaan *</label>
-                <div class="relative">
-                    <select id="nomor_pengadaan" name="nomor_pengadaan" required class="{{ $kelasIsian }} appearance-none pr-9">
-                        <!-- MULAI LOOP: Opsi nomor pengadaan -->
-                        @foreach ($form['opsi_pengadaan'] as $opsi)
-                            <option value="{{ $opsi }}" @selected($opsi === $form['nomor_pengadaan'])>{{ $opsi }}</option>
-                        @endforeach
-                        <!-- AKHIR LOOP: Opsi nomor pengadaan -->
-                    </select>
-                    <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ $ikonChevron }}"/></svg>
-                </div>
+                <label for="nomor_pengadaan" class="mb-2 block text-[12px] font-medium leading-4 text-gray-800">Nomor Pengadaan</label>
+                <input id="nomor_pengadaan" type="text" readonly value="{{ $form['nomor_pengadaan'] }}" class="{{ $kelasIsian }} cursor-default bg-[#f6f8fa] font-semibold">
+                <p class="mt-1.5 text-[11px] text-gray-500">Diisi otomatis oleh sistem secara berurut.</p>
             </div>
 
             <div>
@@ -77,29 +69,11 @@
                     @endforeach
                 </select>
             </div>
-            <p class="mt-6 text-[11px] leading-4 text-gray-500">Pilihan jenis: Surat Kontrak · SPK · Surat Pesanan</p>
-
-            <div>
-                <label for="nilai" class="mb-2 block text-[12px] font-medium leading-4 text-gray-800">Nilai *</label>
-                <input id="nilai" name="nilai" type="text" inputmode="numeric" required value="{{ $form['nilai'] }}" class="{{ $kelasIsian }}">
-            </div>
-
-            <div>
-                <label for="status" class="mb-2 block text-[12px] font-medium leading-4 text-gray-800">Status *</label>
-                <div class="relative">
-                    <select id="status" name="status" required class="{{ $kelasIsian }} appearance-none pr-9">
-                        @foreach ($form['opsi_status'] as $opsi)
-                            <option value="{{ $opsi }}" @selected($opsi === $form['status'])>{{ $opsi }}</option>
-                        @endforeach
-                    </select>
-                    <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path d="{{ $ikonChevron }}"/></svg>
-                </div>
-            </div>
+            <p class="mt-6 text-[11px] leading-4 text-gray-500">Pilihan jenis: Surat Kontrak · SPK · Surat Pesanan · Kwitansi</p>
 
             <!-- Isian tanggal memakai pemilih tanggal bawaan peramban -->
             @foreach ([
                 'tanggal_terbit'    => 'Tanggal Terbit *',
-                'tanggal_mulai'     => 'Tanggal Mulai *',
                 'target_pengiriman' => 'Target Pengiriman *',
                 'tanggal_pengingat' => 'Tanggal Pengingat *',
             ] as $nama => $label)
@@ -115,23 +89,27 @@
     <section class="mt-6 rounded-2xl border border-gray-100 bg-white px-6 pb-6 pt-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
         <h2 class="text-[16px] font-bold leading-6">Jadwal Termin Pembayaran</h2>
         <p class="mt-1 text-[12px] text-gray-500">Pengingat H-2 dikirim otomatis ke PPBJ, PPK, dan Keuangan sebelum target pengiriman dan setiap jatuh tempo termin.</p>
-        <div class="mt-3 grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3">
-            <div>
-                <label for="jumlah_termin" class="mb-2 block text-[12px] font-medium leading-4 text-gray-800">Jumlah Termin *</label>
-                <select id="jumlah_termin" name="jumlah_termin" required class="{{ $kelasIsian }}">
-                    <option value="1" @selected($form['jumlah_termin'] === 1)>1 termin (100%)</option>
-                    <option value="2" @selected($form['jumlah_termin'] === 2)>2 termin</option>
-                </select>
+        <div class="mt-4 overflow-hidden rounded-lg border border-gray-200">
+            <div class="grid grid-cols-[70px_1fr_1fr_44px] bg-[#f6f8fa] px-3 py-2 text-[12px] font-semibold text-gray-600">
+                <span>Termin</span><span>Nominal *</span><span>Jatuh Tempo *</span><span></span>
             </div>
-            @foreach ([1, 2] as $ke)
-                <div data-termin="{{ $ke }}" class="{{ $ke === 2 && $form['jumlah_termin'] !== 2 ? 'hidden' : '' }} md:col-span-1">
-                    <label for="termin_{{ $ke }}_nominal" class="mb-2 block text-[12px] font-medium leading-4 text-gray-800">Nominal Termin {{ $ke }} *</label>
-                    <input id="termin_{{ $ke }}_nominal" name="termin_{{ $ke }}_nominal" type="text" inputmode="numeric" value="{{ $form['termin_'.$ke.'_nominal'] }}" class="{{ $kelasIsian }}">
-                    <label for="termin_{{ $ke }}_tanggal" class="mb-2 mt-3 block text-[12px] font-medium leading-4 text-gray-800">Jatuh Tempo Termin {{ $ke }} *</label>
-                    <input id="termin_{{ $ke }}_tanggal" name="termin_{{ $ke }}_tanggal" type="date" value="{{ $form['termin_'.$ke.'_tanggal'] }}" class="{{ $kelasIsian }}">
-                </div>
-            @endforeach
+            <div id="baris-termin">
+                @foreach ($form['termin'] as $i => $t)
+                    <div class="baris-termin grid grid-cols-[70px_1fr_1fr_44px] items-center gap-3 border-t border-gray-100 px-3 py-2">
+                        <span class="nomor-termin text-[13px] font-semibold text-gray-700">{{ $i + 1 }}</span>
+                        <input name="termin[{{ $i }}][nominal]" type="text" inputmode="numeric" required value="{{ $t['nominal'] ?? '' }}" placeholder="Rp" class="nominal-termin {{ $kelasIsian }}">
+                        <input name="termin[{{ $i }}][tanggal]" type="date" required value="{{ $t['tanggal'] ?? '' }}" class="{{ $kelasIsian }}">
+                        <button type="button" class="hapus-termin h-9 w-9 rounded-lg text-[18px] text-[#b4232c] hover:bg-[#fde1df]" aria-label="Hapus termin">&times;</button>
+                    </div>
+                @endforeach
+            </div>
         </div>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <button type="button" id="tambah-termin" class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-tosca-900 px-3 text-[13px] font-semibold text-tosca-900 hover:bg-[#eef5f6]"><span class="text-[16px] leading-none">+</span> Tambah Termin</button>
+            <p class="text-[12px] text-gray-600">Total termin: <span id="total-termin" class="font-bold text-tosca-900">Rp 0</span> <span class="text-gray-400">(harus sama dengan nilai paket {{ $form['nilai_paket'] }})</span></p>
+        </div>
+        @error('termin') <p class="mt-2 text-[12px] text-red-600">{{ $message }}</p> @enderror
+        @error('termin.*') <p class="mt-2 text-[12px] text-red-600">{{ $message }}</p> @enderror
     </section>
 
     <!-- Tombol Batal (kembali ke Detail Kontrak) dan Kirim Kontrak -->
@@ -143,13 +121,38 @@
 
 @push('skrip')
 <script>
-    // Tampilkan isian termin 2 hanya bila jumlah termin = 2
+    // Termin pembayaran dinamis: tambah/hapus baris, penomoran ulang, dan total berjalan
     (function () {
-        const pilih = document.getElementById('jumlah_termin');
-        const termin2 = document.querySelector('[data-termin="2"]');
-        const sesuaikan = () => termin2.classList.toggle('hidden', pilih.value !== '2');
-        pilih.addEventListener('change', sesuaikan);
-        sesuaikan();
+        const wadah = document.getElementById('baris-termin');
+        if (!wadah) return;
+        const angka = v => Number(String(v || '').replace(/[^0-9]/g, ''));
+        const nomori = () => wadah.querySelectorAll('.baris-termin').forEach((b, i) => {
+            b.querySelector('.nomor-termin').textContent = i + 1;
+            b.querySelectorAll('[name]').forEach(el => el.name = el.name.replace(/termin\[\d+\]/, `termin[${i}]`));
+        });
+        const hitung = () => {
+            const total = [...wadah.querySelectorAll('.nominal-termin')].reduce((t, el) => t + angka(el.value), 0);
+            document.getElementById('total-termin').textContent = 'Rp ' + total.toLocaleString('id-ID');
+        };
+        wadah.addEventListener('input', e => {
+            if (e.target.classList.contains('nominal-termin')) {
+                const n = angka(e.target.value);
+                e.target.value = n ? n.toLocaleString('id-ID') : '';
+            }
+            hitung();
+        });
+        wadah.addEventListener('click', e => {
+            if (!e.target.classList.contains('hapus-termin')) return;
+            if (wadah.querySelectorAll('.baris-termin').length > 1) e.target.closest('.baris-termin').remove();
+            nomori(); hitung();
+        });
+        document.getElementById('tambah-termin').addEventListener('click', () => {
+            const baru = wadah.querySelector('.baris-termin').cloneNode(true);
+            baru.querySelectorAll('input').forEach(el => el.value = '');
+            wadah.appendChild(baru);
+            nomori(); hitung();
+        });
+        hitung();
     })();
 </script>
 @endpush

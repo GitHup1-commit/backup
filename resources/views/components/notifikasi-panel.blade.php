@@ -44,7 +44,7 @@
         </div>
 
         <!-- Form POST + token CSRF -->
-        <form method="POST" action="{{ route($routePrefix . '.dibaca-semua') }}" class="mt-[8px] shrink-0">
+        <form method="POST" data-tanpa-konfirmasi action="{{ route($routePrefix . '.dibaca-semua') }}" class="mt-[8px] shrink-0">
             @csrf
             <button type="submit" class="flex h-[37px] items-center gap-2 rounded-lg border border-gray-200 bg-white px-[15px] text-[14px] font-medium text-gray-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:bg-gray-50">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
@@ -111,7 +111,7 @@
                             <a href="{{ $notification->detail_url }}"
                                class="flex h-7 items-center rounded-md border border-gray-200 bg-white px-[13px] text-[12px] font-semibold text-gray-900 transition hover:bg-gray-50">Lihat Detail</a>
 
-                            <form method="POST" action="{{ route($routePrefix . '.dibaca', $notification->id) }}">
+                            <form method="POST" data-tanpa-konfirmasi action="{{ route($routePrefix . '.dibaca', $notification->id) }}">
                                 @csrf
                                 <button type="submit" @disabled($notification->is_read)
                                         class="text-[12px] font-medium {{ $notification->is_read ? 'cursor-not-allowed text-gray-400' : 'text-tosca-400 hover:underline' }}">Tandai Dibaca</button>

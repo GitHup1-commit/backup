@@ -56,7 +56,7 @@ class DataDokumentasi
             ])->all();
 
         $lampiran = $p->dokumen
-            ->whereIn('Kategori_dokumen', ['Dokumen Serah Terima', 'Sertifikat Uji Fungsi', 'BAST', 'Surat Jalan'])
+            ->whereIn('Kategori_dokumen', ['Dokumen Pendukung', 'Dokumen Serah Terima', 'Sertifikat Uji Fungsi', 'BAST', 'Surat Jalan'])
             ->map(fn ($d) => ['judul' => $d->Kategori_dokumen, 'berkas' => Format::namaBerkas($d->File_path), 'url' => route('berkas.unduh', $d->Id_dokumen)])
             ->values()->all();
 

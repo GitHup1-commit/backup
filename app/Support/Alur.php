@@ -282,13 +282,15 @@ class Alur
     }
 
     /** Waktu log terakhir untuk satu aksi pada pengajuan (dipakai teks "Selesai pada ...") */
-    public static function waktuLog(PengajuanSurat $pengajuan, array $aksi): ?string
+    public static function waktuLog(PengajuanSurat $pengajuan, array $aksi, ?int $idPaket = null): ?string
     {
         $waktu = LogAktivitas::query()
-            ->where(function ($q) use ($pengajuan) {
-                $q->where('Id_pengajuan', $pengajuan->Id_pengajuan)
-                    ->orWhereIn('Id_pengadaan', $pengajuan->pengadaan->pluck('Id_pengadaan'));
-            })
+            ->when($idPaket !== null,
+                fn ($q) => $q->where('Id_pengadaan', $idPaket),
+                fn ($q) => $q->where(function ($q) use ($pengajuan) {
+                    $q->where('Id_pengajuan', $pengajuan->Id_pengajuan)
+                        ->orWhereIn('Id_pengadaan', $pengajuan->pengadaan->pluck('Id_pengadaan'));
+                }))
             ->whereIn('Aksi', $aksi)
             ->max('Waktu');
 
@@ -299,11 +301,15 @@ class Alur
      * Sepuluh tahap "Alur Perjalanan Pengadaan" untuk satu pengajuan.
      * Kunci tiap tahap: nomor, judul, pelaku, peran, state (selesai | aktif | menunggu), teks.
      */
-    public static function alur(PengajuanSurat $pengajuan): array
+    public static function alur(PengajuanSurat $pengajuan, ?Pengadaan $paketDipilih = null): array
     {
         $pengajuan->loadMissing(['pemohon', 'pengadaan.penugasanPPK.petugas']);
-        $aktif = self::tahapAktif($pengajuan);
-        $paket = self::paketUtama($pengajuan);
+        // Tracking per paket: tahap 5-10 mengikuti paket yang dipilih (bila ada)
+        $aktif = $paketDipilih && in_array($pengajuan->Status_surat, [self::DIPROSES_PPBJ, self::SELESAI, self::DIBATALKAN], true)
+            ? ($paketDipilih->Status_pengadaan === self::P_DIBATALKAN ? 5 : self::tahapPaket($paketDipilih))
+            : self::tahapAktif($pengajuan);
+        $paket = $paketDipilih ?? self::paketUtama($pengajuan);
+        $routing = $paket ? MetodePengadaan::routing($paket->Nominal_harga_akhir ?? $paket->Nominal_anggaran) : null;
 
         $wadir = self::approvalPengajuan($pengajuan, 'Wadir 2');
         $perencanaan = self::approvalPengajuan($pengajuan, 'Perencanaan');
@@ -319,7 +325,12 @@ class Alur
             3 => ['Perencanaan/MAK', ($perencanaan?->approver?->Nama_lengkap ?? 'Tim') . ' / Perencanaan', ['Penetapan MAK'], 'Perencanaan sedang menetapkan MAK.'],
             4 => ['Memo Wadir 2 dan PPK', 'Wadir 2 & PPK', ['Memo Lengkap'], 'Menunggu memo Wadir 2 dan PPK sebelum diteruskan ke PPBJ.'],
             5 => ['PPBJ', 'PPBJ / Pokja', ['Kirim Review'], 'PPBJ menyusun paket, metode, dan dokumen pengadaan.'],
-            6 => ['Review PP/PPK', 'Routing dan penugasan PPK (>Rp200 juta)', ['Review PPK Disetujui'], 'Dokumen pengadaan sedang direviu PP/PPK.'],
+            6 => ['Review PP/PPK', match ($routing) {
+                'Langsung' => 'Pengadaan Langsung (<Rp50 juta, tanpa reviu)',
+                'PP' => 'Direviu PP (Rp50-200 juta)',
+                'PPK' => 'Direviu PPK (>Rp200 juta)',
+                default => 'Routing sesuai nilai pengadaan',
+            }, ['Review PPK Disetujui', 'Review PP Disetujui', 'Kirim Review'], $paket ? 'Posisi saat ini: ' . self::posisiPaket($paket) . '.' : 'Dokumen pengadaan sedang direviu PP/PPK.'],
             7 => ['Proses Pengadaan dan Kontrak/SPK', $paket?->Vendor ?: 'Vendor', ['Unggah Kontrak'], 'Menunggu kontrak/SPK diunggah PPBJ.'],
             8 => ['Pengiriman dan Penerimaan Barang', 'Perlengkapan', ['Penerimaan Barang'], $paket?->Target_pengiriman ? 'Target pengiriman ' . Format::tanggal($paket->Target_pengiriman) . '.' : 'Menunggu barang diterima.'],
             9 => ['Dokumen, Persetujuan, dan Proses Pembayaran', 'PPBJ, Wadir 2 & PPK', ['Terbitkan Perintah Bayar'], 'Dokumen pembayaran sedang diproses.'],
@@ -331,13 +342,13 @@ class Alur
         foreach ($tahap as $nomor => [$judul, $pelaku, $aksiLog, $teksAktif]) {
             $state = $nomor < $aktif ? 'selesai' : ($nomor === $aktif ? 'aktif' : 'menunggu');
 
-            if ($pengajuan->Status_surat === self::DIBATALKAN && $nomor >= $aktif) {
+            if (($pengajuan->Status_surat === self::DIBATALKAN || $paketDipilih?->Status_pengadaan === self::P_DIBATALKAN) && $nomor >= $aktif) {
                 $state = $nomor === $aktif ? 'aktif' : 'menunggu';
                 $teksAktif = 'Pengadaan dibatalkan oleh Super Admin.';
             }
 
             $teks = match ($state) {
-                'selesai' => ($nomor === 1 ? 'Diajukan pada ' : 'Selesai pada ') . (self::waktuLog($pengajuan, $aksiLog) ?? Format::tanggal($pengajuan->Tanggal_surat)),
+                'selesai' => ($nomor === 1 ? 'Diajukan pada ' : 'Selesai pada ') . (self::waktuLog($pengajuan, $aksiLog, $nomor >= 5 && $paketDipilih ? $paketDipilih->Id_pengadaan : null) ?? Format::tanggal($pengajuan->Tanggal_surat)),
                 'aktif' => $teksAktif,
                 default => 'Yang akan datang',
             };
@@ -384,5 +395,95 @@ class Alur
     public static function transaksi(callable $fn): mixed
     {
         return DB::transaction($fn);
+    }
+
+    /**
+     * Posisi proses paket saat ini: siapa yang sedang memegang paket (indikator untuk PPBJ, PP, PPK).
+     */
+    public static function posisiPaket(Pengadaan $p): string
+    {
+        $termin = $p->Status_pengadaan === self::P_PERSETUJUAN_BAYAR ? self::terminAktif($p) : 1;
+
+        return match ($p->Status_pengadaan) {
+            self::P_DRAFT => 'Disusun PPBJ',
+            self::P_REVISI => 'Revisi di PPBJ',
+            self::P_REVIEW_PP => 'Review di PP',
+            self::P_REVIEW_PPK => 'Review di PPK',
+            self::P_KONTRAK => 'Kontrak/SPK di PPBJ',
+            self::P_PENGIRIMAN => 'Pengiriman Barang',
+            self::P_DITERIMA => 'Dokumen Bayar di PPBJ',
+            self::P_PERSETUJUAN_BAYAR => self::posisiPersetujuanBayar($p, $termin),
+            self::P_SIAP_PERINTAH => 'Perintah Bayar di PPBJ',
+            self::P_PEMBAYARAN => 'Pembayaran di Keuangan',
+            self::P_SELESAI => 'Selesai',
+            self::P_DIBATALKAN => 'Dibatalkan',
+            default => $p->Status_pengadaan,
+        };
+    }
+
+    /** Persetujuan pembayaran: tampilkan pihak yang belum mengunggah memo */
+    private static function posisiPersetujuanBayar(Pengadaan $p, int $termin): string
+    {
+        $sudah = RiwayatApproval::where('Id_pengadaan', $p->Id_pengadaan)
+            ->whereIn('Tahapan_approval', ['Pembayaran Wadir 2', 'Pembayaran PPK'])
+            ->where('Versi_pengajuan', $termin)
+            ->where('Versi_pengadaan', (int) $p->Versi_pengadaan)
+            ->where('Status_approval', 'Disetujui')
+            ->pluck('Tahapan_approval')->all();
+
+        $belum = array_values(array_filter(['Wadir 2', 'PPK'], fn ($r) => ! in_array('Pembayaran ' . $r, $sudah, true)));
+
+        return $belum === [] ? 'Persetujuan Bayar' : 'Persetujuan ' . implode(' & ', $belum);
+    }
+
+    /**
+     * Pilihan tracking per paket: alokasi MAK pada pengajuan beserta paket-paketnya.
+     * Bentuk: [['id' => idAlokasi, 'mak' => label, 'nominal' => rupiah, 'paket' => [['id','kode','jenis','nilai','posisi'], ...]], ...]
+     */
+    public static function pilihanPaket(PengajuanSurat $pengajuan): array
+    {
+        $pengajuan->loadMissing(['alokasiMak.mak', 'pengadaan']);
+
+        return $pengajuan->alokasiMak->sortBy('Urutan_alokasi')->map(fn ($a) => [
+            'id' => $a->Id_alokasi,
+            'mak' => $a->mak ? $a->mak->Kode_MAK . ' - ' . $a->mak->Nama_MAK : 'MAK belum ditetapkan',
+            'nominal' => count($pengajuan->pengadaan->where('Id_alokasi', $a->Id_alokasi)) . ' paket',
+            'paket' => $pengajuan->pengadaan->where('Id_alokasi', $a->Id_alokasi)->sortBy('Id_pengadaan')->map(fn (Pengadaan $p) => [
+                'id' => $p->Id_pengadaan,
+                'kode' => $p->kode(),
+                'jenis' => $p->Jenis_pengadaan,
+                'nilai' => Format::rupiah($p->Nominal_harga_akhir ?? $p->Nominal_anggaran),
+                'posisi' => self::posisiPaket($p),
+            ])->values()->all(),
+        ])->values()->all();
+    }
+
+    /**
+     * Paket yang dipilih untuk tracking:
+     * 1) dari ?paket= (lalu diingat di sesi per permohonan),
+     * 2) pilihan terakhir yang diingat di sesi (mis. setelah membuka detail tahap lalu kembali),
+     * 3) bawaan: paket pertama dari MAK pertama, agar timeline langsung menunjukkan posisi sebenarnya.
+     */
+    public static function paketDipilih(PengajuanSurat $pengajuan, mixed $id): ?Pengadaan
+    {
+        $pengajuan->loadMissing(['pengadaan', 'alokasiMak']);
+        $kunci = 'tracking_paket.' . $pengajuan->Id_pengajuan;
+
+        if ($id && ($paket = $pengajuan->pengadaan->firstWhere('Id_pengadaan', (int) $id))) {
+            session([$kunci => $paket->Id_pengadaan]);
+
+            return $paket;
+        }
+
+        $ingat = session($kunci);
+        if ($ingat && ($paket = $pengajuan->pengadaan->firstWhere('Id_pengadaan', (int) $ingat))) {
+            return $paket;
+        }
+
+        $urutan = $pengajuan->alokasiMak->pluck('Urutan_alokasi', 'Id_alokasi');
+
+        return $pengajuan->pengadaan
+            ->sortBy(fn (Pengadaan $p) => [(int) ($urutan[$p->Id_alokasi] ?? 999), $p->Id_pengadaan])
+            ->first();
     }
 }

@@ -52,8 +52,42 @@ class DataDetailPermohonan
             'catatan_revisi' => $catatanRevisi ?? '-',
             'keputusan_saya' => $milikSaya ? $milikSaya->Status_approval . ' pada ' . Format::tanggal($milikSaya->Tanggal_approval, 'd F Y') : null,
             'bisa_memutuskan' => $pengajuan->Status_surat === Alur::MENUNGGU && $milikSaya === null,
-            'bisa_kirim_ppbj' => self::siapKePpbj($pengajuan) && $pengajuan->Status_surat === Alur::MENUNGGU_MEMO,
-            'perencanaan' => Alur::kartu('Persetujuan Perencanaan', 'Pemeriksaan pengajuan oleh bagian Perencanaan', $perencanaan, 'Perencanaan'),
+            // Kartu "Keputusan Persetujuan": persetujuan awal Wadir 2 dan PPK
+            'persetujuan' => [
+                'wadir2' => Alur::kartu('Persetujuan Wadir 2', 'Pemeriksaan dan persetujuan awal', Alur::approvalPengajuan($pengajuan, 'Wadir 2'), 'Wadir 2'),
+                'ppk' => Alur::kartu('Persetujuan PPK', 'Pemeriksaan dan persetujuan awal', Alur::approvalPengajuan($pengajuan, 'PPK'), 'PPK'),
+            ],
+            // Indikator input MAK oleh Perencanaan
+            'mak' => self::statusMak($pengajuan, $perencanaan),
+        ];
+    }
+
+    /** Status input MAK oleh Perencanaan: belum | proses | selesai, beserta rincian split MAK */
+    public static function statusMak(PengajuanSurat $pengajuan, $perencanaan): array
+    {
+        $alokasi = $pengajuan->alokasiMak()->with('mak')->orderBy('Id_alokasi')->get();
+        $terisi = $alokasi->isNotEmpty() && ! $alokasi->contains(fn ($a) => $a->Id_MAK === null);
+
+        $keadaan = match (true) {
+            $perencanaan?->Status_approval === 'Disetujui' => 'selesai',
+            $terisi => 'proses',
+            default => 'belum',
+        };
+
+        return [
+            'keadaan' => $keadaan,
+            'label' => ['selesai' => 'MAK Sudah Ditetapkan', 'proses' => 'MAK Sedang Diisi', 'belum' => 'MAK Belum Diinput'][$keadaan],
+            'keterangan' => match ($keadaan) {
+                'selesai' => 'Perencanaan telah menetapkan MAK pada ' . Format::tanggal($perencanaan->Tanggal_approval, 'd F Y') . '.',
+                'proses' => 'Perencanaan sudah mengisi pembagian MAK, tetapi belum menekan "Tetapkan MAK".',
+                default => in_array($pengajuan->Status_surat, [Alur::MENUNGGU, Alur::REVISI, Alur::DRAFT], true)
+                    ? 'Perencanaan akan menginput MAK setelah Wadir 2 dan PPK menyetujui permohonan.'
+                    : 'Perencanaan belum menginput MAK untuk permohonan ini.',
+            },
+            'alokasi' => $alokasi->map(fn ($a) => [
+                'mak' => $a->mak ? $a->mak->Kode_MAK . ' - ' . $a->mak->Nama_MAK : 'MAK belum dipilih',
+                'nominal' => $a->mak?->Jenis_anggaran ?? '-',
+            ])->values()->all(),
         ];
     }
 

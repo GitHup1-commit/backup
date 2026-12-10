@@ -63,26 +63,13 @@
         <!-- Baris 2: dua kolom sejajar (Asal Unit Pengusul dan Nilai Anggaran) -->
         <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
 
-            <!-- Grup isian: pilihan unit pengusul dari tabel units (bawaan: unit akun pengguna) -->
+            <!-- Grup isian: Asal Unit Pengusul (otomatis dari data unit akun User Unit, tidak dapat diubah) -->
             <div>
-                <label for="asal_unit" class="{{ $kelasLabel }}">Asal Unit Pengusul *</label>
-                <div class="relative">
-                    <select id="asal_unit" name="asal_unit" required class="{{ $kelasInput }} appearance-none pr-10">
-                        @php
-                            $unitTerpilih = old('asal_unit', $data['asal_unit'] ?? (auth()->user()?->unit?->Nama_unit ?? auth()->user()?->Asal_unit));
-                            $opsiUnit = \App\Models\Unit::orderBy('Nama_unit')->pluck('Nama_unit')->all();
-                            if ($unitTerpilih && ! in_array($unitTerpilih, $opsiUnit, true)) { array_unshift($opsiUnit, $unitTerpilih); }
-                        @endphp
-                        <option value="" disabled @selected(! $unitTerpilih)>Pilih unit pengusul</option>
-                        @foreach ($opsiUnit as $namaUnit)
-                            <option value="{{ $namaUnit }}" @selected($namaUnit === $unitTerpilih)>{{ $namaUnit }}</option>
-                        @endforeach
-                    </select>
-                    <!-- Ikon panah bawah untuk dropdown -->
-                    <svg class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-900" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-                    </svg>
-                </div>
+                <label for="asal_unit" class="{{ $kelasLabel }}">Asal Unit Pengusul</label>
+                <input id="asal_unit" type="text" readonly
+                       value="{{ auth()->user()?->unit?->Nama_unit ?: (auth()->user()?->Asal_unit ?: '-') }}"
+                       class="{{ $kelasInput }} cursor-default bg-[#f6f8fa] text-gray-700">
+                <p class="mt-1.5 text-[11px] text-gray-500">Terisi otomatis dari unit akun Anda.</p>
             </div>
 
             <!-- Grup isian: Nilai Anggaran (tidak wajib) -->
@@ -135,86 +122,31 @@
         
 
 {{-- Baris 4: unggah tiga kategori dokumen --}}
-<div class="space-y-4">
-    <div>
-        <span class="{{ $kelasLabel }}">
-            Unggah Lampiran Pendukung (RAB, KAK, Spesifikasi)
-        </span>
-        <p class="mt-1 text-xs text-gray-500">
-            Lampiran boleh belum lengkap saat menyimpan draf,
-            tetapi wajib lengkap saat mengirim permohonan.
-        </p>
-    </div>
+<div class="space-y-3">
+            <!-- Satu isian "Dokumen Spesifikasi": dapat memilih lebih dari satu file sekaligus -->
+            <x-unggah-berkas name="dokumen_spesifikasi" label="Dokumen Spesifikasi" accept=".pdf,.xlsx,.docx,.zip"
+                             petunjuk="Boleh lebih dari satu berkas (mis. RAB, KAK, spesifikasi teknis) · PDF, XLSX, DOCX, ZIP · Maks. 10 MB per berkas" />
 
-    @foreach ([
-        'rab' => 'Dokumen RAB',
-        'kak' => 'Dokumen KAK',
-        'spesifikasi' => 'Dokumen Spesifikasi',
-    ] as $field => $label)
-        <div class="space-y-2">
-            <label for="{{ $field }}" class="{{ $kelasLabel }}">
-                {{ $label }}
-            </label>
+            @if (! empty($data['dokumen']) && count($data['dokumen']))
+                <div class="rounded-xl border border-gray-200 bg-white p-4">
+                    <p class="mb-2 text-[12px] font-semibold text-gray-700">Dokumen tersimpan</p>
+                    <ul class="space-y-2">
+                        @foreach ($data['dokumen'] as $dok)
+                            <li class="flex items-center justify-between gap-3 rounded-lg bg-[#f6f8fa] px-3 py-2 text-[13px]">
+                                <span class="flex min-w-0 items-center gap-2 text-gray-800">
+                                    <svg class="h-4 w-4 shrink-0 text-tosca-600" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                                    <span class="truncate">{{ basename($dok->File_path) }}</span>
+                                </span>
+                                <label class="flex shrink-0 items-center gap-1.5 text-[12px] text-[#b4232c]">
+                                    <input type="checkbox" name="hapus_dokumen[]" value="{{ $dok->Id_dokumen }}" class="h-3.5 w-3.5 accent-[#b4232c]"> Hapus
+                                </label>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
-            <label
-                id="zona-{{ $field }}"
-                for="{{ $field }}"
-                class="flex min-h-[100px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-4 text-center transition hover:border-blue-400 hover:bg-blue-50"
-            >
-                <svg
-                    class="mb-2 h-7 w-7 text-gray-400"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="1.5"
-                        d="M12 16V4m0 0L8 8m4-4 4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"
-                    />
-                </svg>
-
-                <span class="text-sm font-medium text-gray-700">
-                    Klik atau tarik file ke sini
-                </span>
-
-                <span
-                    id="nama-{{ $field }}"
-                    class="mt-1 text-xs text-gray-500"
-                >
-                    Belum ada file dipilih
-                </span>
-
-                <input
-                    id="{{ $field }}"
-                    name="{{ $field }}"
-                    type="file"
-                    accept=".pdf,.xlsx,.zip"
-                    class="sr-only"
-                >
-                @if (!empty($data['dokumen'][$field]))
-    <p class="mt-2 text-xs text-green-700">
-        <span class="font-semibold">Dokumen tersimpan:</span>
-        {{ basename($data['dokumen'][$field]->File_path) }}
-    </p>
-@else
-    <p class="mt-2 text-xs text-gray-400">
-        Belum ada dokumen tersimpan.
-    </p>
-@endif
-            </label>
-
-            @error($field)
-                <p class="text-sm text-red-600">{{ $message }}</p>
-            @enderror
         </div>
-    @endforeach
-
-    <p class="text-xs text-gray-500">
-        Format PDF, XLSX, atau ZIP. Maksimal 10 MB per file.
-    </p>
-</div>
 
 
 
@@ -231,40 +163,6 @@
 
 @push('skrip')
 <script>
-    ['rab', 'kak', 'spesifikasi'].forEach(field => {
-        const zona = document.getElementById(`zona-${field}`);
-        const input = document.getElementById(field);
-        const nama = document.getElementById(`nama-${field}`);
-
-        if (!zona || !input || !nama) return;
-
-        const tampilkanBerkas = () => {
-            nama.textContent = input.files.length
-                ? input.files[0].name
-                : 'Belum ada file dipilih';
-        };
-
-        input.addEventListener('change', tampilkanBerkas);
-
-        ['dragenter', 'dragover'].forEach(eventName => {
-            zona.addEventListener(eventName, event => {
-                event.preventDefault();
-                zona.classList.add('border-blue-500', 'bg-blue-50');
-            });
-        });
-
-        ['dragleave', 'drop'].forEach(eventName => {
-            zona.addEventListener(eventName, event => {
-                event.preventDefault();
-                zona.classList.remove('border-blue-500', 'bg-blue-50');
-            });
-        });
-
-        zona.addEventListener('drop', event => {
-            input.files = event.dataTransfer.files;
-            tampilkanBerkas();
-        });
-    });
 
     // Format otomatis nominal Rupiah.
 const inputNominal = document.getElementById('nilai_anggaran_display');
