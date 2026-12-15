@@ -23,7 +23,7 @@
     $ikonChevron = 'M5.25 7.5h9.5L10 13.25 5.25 7.5z';
 @endphp
 
-<form method="POST" action="{{ route('ppbj.kontrak.update', $kontrak['id']) }}" enctype="multipart/form-data">
+<form data-konfirmasi="Kontrak/SPK paket {{ $form['nomor_pengadaan'] ?? '' }} akan diterbitkan beserta jadwal termin dan pengingat H-2. Paket lanjut ke tahap pengiriman barang." method="POST" action="{{ route('ppbj.kontrak.update', $kontrak['id']) }}" enctype="multipart/form-data">
     @csrf
     <input type="hidden" name="kontrak_id" value="{{ $kontrak['id'] }}">
 

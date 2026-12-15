@@ -13,16 +13,14 @@
     Halaman pemakai harus mengisi section header_halaman dengan komentar singkat agar header standar layout tidak ikut tampil
     (header Notifikasi digambar di dalam komponen ini).
 --}}
-@props(['notifications', 'tabCounts', 'activeTab' => 'semua', 'routePrefix'])
+@props(['notifications', 'tabCounts', 'activeTab' => 'semua', 'routePrefix', 'tabList' => null])
 
 @php
     /* Tab filter: kunci => [label, gaya lencana jumlah saat tab tidak aktif] */
-    $tabs = [
-        'semua'        => ['Semua',        'bg-[#e5e7eb] text-gray-600'],
-        'belum-dibaca' => ['Belum Dibaca', 'bg-[#e5e7eb] text-gray-600'],
-        'approval'     => ['Approval',     'bg-[#d4efe9] text-tosca-400'],
-        'reminder'     => ['Reminder',     'bg-[#d4efe9] text-tosca-400'],
-    ];
+    /* Daftar tab dikirim controller sesuai role (tabList); "Semua" & "Belum Dibaca" berlencana abu, tab topik berlencana tosca */
+    $tabs = collect($tabList ?? ['semua' => 'Semua', 'belum-dibaca' => 'Belum Dibaca', 'approval' => 'Approval', 'reminder' => 'Reminder'])
+        ->map(fn ($label, $kunci) => [$label, in_array($kunci, ['semua', 'belum-dibaca'], true) ? 'bg-[#e5e7eb] text-gray-600' : 'bg-[#d4efe9] text-tosca-400'])
+        ->all();
 
     /* Gaya ikon notifikasi: kunci ikon => [warna lingkaran + ikon, path ikon utama, path tambahan opsional] */
     $dokumen = 'M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z';
@@ -55,7 +53,7 @@
         </form>
     </header>
 
-    <!-- ===================== TAB FILTER (Semua, Belum Dibaca, Approval, Reminder) ===================== -->
+    <!-- ===================== TAB FILTER: Semua, Belum Dibaca, lalu tab topik sesuai role ===================== -->
     <nav class="mt-[26px] flex flex-wrap gap-[9px]" aria-label="Filter notifikasi">
         @foreach ($tabs as $kunci => [$label, $gayaLencana])
             @php $aktif = $kunci === $activeTab; @endphp

@@ -14,6 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class PicuPengingat
 {
+    /** Picu pemeriksaan pengingat H-2 paling sering sekali per 15 menit saat ada permintaan GET dari pengguna login (cadangan bila scheduler tidak berjalan). */
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->user() && $request->isMethod('GET') && Cache::add('pengingat-h2-diproses', true, now()->addMinutes(15))) {

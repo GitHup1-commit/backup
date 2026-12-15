@@ -77,7 +77,7 @@ class AlurPengadaanTest extends TestCase
         $idBayar = Pembayaran::max('Id_pembayaran');
 
         $halaman = [
-            'uji.userunit@example.test' => ['unit.dashboard', 'unit.permohonan.index', 'unit.permohonan.create', 'unit.notifikasi.index', 'unit.profil.show',
+            'uji.userunit@example.test' => ['unit.dashboard', 'unit.permohonan.create', 'unit.notifikasi.index', 'unit.profil.show',
                 ['unit.permohonan.show', $idPengajuan]],
             'uji.wadir2@example.test' => ['wadir2.dashboard', 'wadir2.mak.index', 'wadir2.pembayaran.index', 'wadir2.notifikasi.index', 'wadir2.profil.show',
                 ['wadir2.permohonan.show', $idPengajuan], ['wadir2.mak.show', $idPengajuan], ['wadir2.pembayaran.show', $idPaket]],
@@ -233,7 +233,7 @@ class AlurPengadaanTest extends TestCase
         $this->actingAs($ppk)->post(route('ppk.pengadaan.konfirmasi', $paket->Id_pengadaan))->assertRedirect();
         $this->assertSame(Alur::P_KONTRAK, $paket->fresh()->Status_pengadaan);
 
-        // Paket B Rp50 jt -> Direviu PP (PP ditunjuk otomatis): catatan, kembalikan, lalu setujui -> kontrak
+        // Paket B Rp50 jt -> Direviu PP (PP ditunjuk otomatis) lalu PPK: catatan, kembalikan, setujui PP, PPK kembalikan/konfirmasi -> kontrak
         $isianPp = ['aksi' => 'kirim', 'metode_pengadaan' => 'Pengadaan Langsung', 'vendor' => 'CV Mitra', 'id_ppk' => $ppk->Id_user, 'dokumen_resmi' => [$this->pdf('spk-b.pdf')]];
         $this->actingAs($ppbj)->post(route('ppbj.pengadaan.update', $paketPp->Id_pengadaan), $isianPp)->assertRedirect();
         $this->assertSame(Alur::P_REVIEW_PP, $paketPp->fresh()->Status_pengadaan);
@@ -247,6 +247,19 @@ class AlurPengadaanTest extends TestCase
         unset($isianPp['dokumen_resmi']);
         $this->actingAs($ppbj)->post(route('ppbj.pengadaan.update', $paketPp->Id_pengadaan), $isianPp)->assertRedirect();
         $this->actingAs($pp)->post(route('pp.pengadaan.konfirmasi', $paketPp->Id_pengadaan))->assertRedirect();
+        // Setelah PP, paket wajib dikonfirmasi PPK; PPK dapat mengembalikan ke PPBJ
+        $this->assertSame(Alur::P_REVIEW_PPK, $paketPp->fresh()->Status_pengadaan);
+        $this->assertSame($ppk->Id_user, $paketPp->fresh()->penugasanPPK?->Id_user_ppk);
+        $this->actingAs($ppk)->get(route('ppk.pengadaan.show', $paketPp->Id_pengadaan))->assertOk()->assertSee('Konfirmasi Review')->assertSee('Kembalikan Untuk Perbaikan');
+        $this->actingAs($ppk)->post(route('ppk.pengadaan.kembalikan', $paketPp->Id_pengadaan), ['catatan_perbaikan' => 'Lengkapi HPS.'])->assertRedirect();
+        $this->assertSame(Alur::P_REVISI, $paketPp->fresh()->Status_pengadaan);
+        $this->actingAs($ppbj)->post(route('ppbj.pengadaan.update', $paketPp->Id_pengadaan), $isianPp)->assertRedirect();
+        $this->assertSame(Alur::P_REVIEW_PP, $paketPp->fresh()->Status_pengadaan);
+        // Selama masih di PP, PPK belum bisa konfirmasi (tombol disembunyikan, permintaan ditolak dengan pesan jelas)
+        $this->actingAs($ppk)->get(route('ppk.pengadaan.show', $paketPp->Id_pengadaan))->assertOk()->assertDontSee('data-buka-modal="modal-konfirmasi-review"', false);
+        $this->actingAs($ppk)->post(route('ppk.pengadaan.konfirmasi', $paketPp->Id_pengadaan))->assertSessionHasErrors('catatan_perbaikan');
+        $this->actingAs($pp)->post(route('pp.pengadaan.konfirmasi', $paketPp->Id_pengadaan))->assertRedirect();
+        $this->actingAs($ppk)->post(route('ppk.pengadaan.konfirmasi', $paketPp->Id_pengadaan))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(Alur::P_KONTRAK, $paketPp->fresh()->Status_pengadaan);
 
         // Paket C Rp10 jt (< Rp50 jt) -> Pengadaan Langsung tanpa reviu
@@ -444,7 +457,7 @@ class AlurPengadaanTest extends TestCase
             'uji.ppbj@example.test' => ['ppbj.dashboard', 'ppbj.pengadaan.index', 'ppbj.kontrak.index', 'ppbj.pembayaran.index'],
             'uji.perlengkapan@example.test' => ['penerimaan.dashboard'],
             'uji.keuangan@example.test' => ['keuangan.dashboard'],
-            'uji.admin@example.test' => ['admin.dashboard', 'admin.pengajuan.index', 'admin.pengadaan.index', 'admin.pembayaran.index', 'admin.penerimaan.index', 'admin.reminder.index', 'admin.pengguna.index', 'admin.dokumen.index', 'admin.approval.index', 'admin.mak.index', 'admin.unit.index', 'admin.role.index', 'admin.referensi.index', 'admin.notifikasi.index', 'admin.audit.index'],
+            'uji.admin@example.test' => ['admin.dashboard', 'admin.pengajuan.index', 'admin.pengadaan.index', 'admin.pembayaran.index', 'admin.penerimaan.index', 'admin.reminder.index', 'admin.pengguna.index', 'admin.dokumen.index', 'admin.alokasi.index', 'admin.termin.index', 'admin.approval.index', 'admin.mak.index', 'admin.unit.index', 'admin.role.index', 'admin.referensi.index', 'admin.notifikasi.index', 'admin.audit.index'],
         ];
 
         foreach ($halaman as $email => $rute) {

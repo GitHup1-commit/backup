@@ -57,6 +57,7 @@ class Format
         return $c ? $c->locale('id')->translatedFormat($pola) . ' WIB' : '-';
     }
 
+    /** Ubah nilai tanggal (string/DateTime) menjadi objek Carbon; kosong menjadi null. */
     public static function carbon(mixed $tanggal): ?CarbonInterface
     {
         if ($tanggal === null || $tanggal === '') {

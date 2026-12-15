@@ -19,6 +19,7 @@ class DaftarController extends Controller
 {
     use DaftarAdmin;
 
+    /** Halaman daftar satu bagian Data Admin (mis. pengguna, MAK, referensi) dengan pencarian, filter, dan paginasi. */
     public function index(Request $request, string $bagian)
     {
         $data = DataAdmin::bagian($bagian);
@@ -592,6 +593,57 @@ $data['kartu'] = [
                 ->prepend(['jumlah' => $ref->count(), 'label' => 'Total Referensi'])
                 ->all();
         }
+        elseif ($bagian === 'alokasi') {
+            $alokasi = \App\Models\AlokasiMak::with(['pengajuan', 'mak', 'pengadaan'])->orderByDesc('Id_pengajuan')->orderBy('Urutan_alokasi')->get();
+            $data['baris'] = $alokasi->map(function ($a) {
+                $paket = $a->pengadaan->where('Status_pengadaan', '<>', \App\Support\Alur::P_DIBATALKAN)->count();
+
+                return [
+                    'id' => $a->Id_alokasi,
+                    'no_surat' => $a->pengajuan?->No_surat ?? '-',
+                    'keterangan' => $a->pengajuan?->Judul_surat ?? '',
+                    'mak' => $a->mak ? $a->mak->Kode_MAK . ' - ' . $a->mak->Nama_MAK : '-',
+                    'jenis' => $a->mak?->Jenis_anggaran ?? '-',
+                    'urutan' => $a->Urutan_alokasi,
+                    'paket' => $paket . ' paket',
+                    'status' => $paket > 0 ? 'Berpaket' : ($a->tidakDipakai() ? 'Tidak Dipakai' : 'Belum Dipaketkan'),
+                ];
+            })->all();
+            $data['kolom'][5]['huruf'] = false;
+            $hitung = collect($data['baris'])->countBy('status');
+            $data['kartu'] = [
+                ['jumlah' => count($data['baris']), 'label' => 'Total Alokasi'],
+                ['jumlah' => $hitung['Berpaket'] ?? 0, 'label' => 'Berpaket'],
+                ['jumlah' => $hitung['Belum Dipaketkan'] ?? 0, 'label' => 'Belum Dipaketkan'],
+                ['jumlah' => $hitung['Tidak Dipakai'] ?? 0, 'label' => 'Tidak Dipakai'],
+            ];
+        }
+        elseif ($bagian === 'termin') {
+            $termin = \App\Models\TerminPengadaan::with('pengadaan.pengajuan')->orderByDesc('Id_pengadaan')->orderBy('Termin_ke')->get();
+            $bayar = \App\Models\Pembayaran::get(['Id_pengadaan', 'Termin_ke', 'Status_bayar'])->keyBy(fn ($b) => $b->Id_pengadaan . '-' . $b->Termin_ke);
+            $tempo = \App\Models\Reminder::where('Jenis_termin', 'Pembayaran')->get()->keyBy(fn ($r) => $r->Id_pengadaan . '-' . $r->Termin_ke);
+            $data['baris'] = $termin->map(function ($t) use ($bayar, $tempo) {
+                $b = $bayar->get($t->Id_pengadaan . '-' . $t->Termin_ke);
+
+                return [
+                    'id' => $t->Id_termin_pengadaan,
+                    'paket' => $t->pengadaan?->kode() ?? '-',
+                    'keterangan' => $t->pengadaan?->pengajuan?->No_surat ?? '',
+                    'termin' => 'Termin ' . $t->Termin_ke,
+                    'nilai' => \App\Support\Format::rupiah($t->Nominal_termin),
+                    'jatuh_tempo' => ($r = $tempo->get($t->Id_pengadaan . '-' . $t->Termin_ke)) ? \App\Support\Format::tanggal($r->Tanggal_pengiriman) : '-',
+                    'status' => $b === null ? 'Belum Ditagih' : ($b->Status_bayar === 'Lunas' ? 'Lunas' : 'Diproses'),
+                ];
+            })->all();
+            $data['kolom'][4]['huruf'] = false;
+            $hitung = collect($data['baris'])->countBy('status');
+            $data['kartu'] = [
+                ['jumlah' => count($data['baris']), 'label' => 'Total Termin'],
+                ['jumlah' => $hitung['Belum Ditagih'] ?? 0, 'label' => 'Belum Ditagih'],
+                ['jumlah' => $hitung['Diproses'] ?? 0, 'label' => 'Diproses'],
+                ['jumlah' => $hitung['Lunas'] ?? 0, 'label' => 'Lunas'],
+            ];
+        }
         elseif ($bagian === 'reminder') {
             $reminder = \App\Models\Reminder::with('pengadaan.pengajuan')->orderByDesc('Tanggal_alarm_H2')->get();
             $data['baris'] = $reminder->map(fn ($r) => [
@@ -696,9 +748,13 @@ $data['kartu'] = [
                 ['jumlah' => \App\Models\LogAktivitas::where('Aksi', 'Batalkan Pengajuan')->count(), 'label' => 'Pembatalan'],
             ];
         }
+        // Bagian transaksi: aktifkan Tambah/Edit/Hapus dengan isian dari skema KelolaData (terhubung langsung ke database)
+        $data = \App\Support\Admin\KelolaData::lengkapi($bagian, $data);
+
         return view(
             'admin.daftar',
             $this->susunDaftar($request, $data) + [
+                'kelola' => \App\Support\Admin\KelolaData::skema($bagian) ? $bagian : null,
                 // Pengajuan membuka Detail Tracking (dengan aksi Force Cancel); bagian lain memakai modal detail.
                 'ruteDetail' => $bagian === 'pengajuan' ? 'admin.dashboard.show' : null,
                 'segarkanOtomatis' => $bagian === 'audit',

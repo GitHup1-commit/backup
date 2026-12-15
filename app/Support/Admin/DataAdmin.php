@@ -20,7 +20,7 @@ class DataAdmin
 {
     /** Nama bagian (slug URL) menurut urutan sidebar */
     public const BAGIAN = [
-        'pengguna', 'role', 'unit', 'mak', 'referensi', 'pengajuan', 'pengadaan', 'dokumen',
+        'pengguna', 'role', 'unit', 'mak', 'referensi', 'pengajuan', 'alokasi', 'pengadaan', 'termin', 'dokumen',
         'approval', 'reminder', 'penerimaan', 'pembayaran', 'notifikasi', 'audit',
     ];
 
@@ -59,7 +59,9 @@ class DataAdmin
             'mak'        => self::mak(),
             'referensi'  => self::referensi(),
             'pengajuan'  => self::pengajuan(),
+            'alokasi'    => self::alokasi(),
             'pengadaan'  => self::pengadaan(),
+            'termin'     => self::termin(),
             'dokumen'    => self::dokumen(),
             'approval'   => self::approval(),
             'reminder'   => self::reminder(),
@@ -71,11 +73,13 @@ class DataAdmin
         };
     }
 
+    /** Ubah pasangan [jumlah, label] menjadi format kartu ringkasan. */
     private static function kartu(array $daftar): array
     {
         return array_map(fn (array $k) => ['jumlah' => $k[0], 'label' => $k[1]], $daftar);
     }
 
+    /** Konfigurasi halaman Data Admin "Manajemen Pengguna": judul, kolom tabel, kartu, filter, dan data baris. */
     private static function pengguna(): array
     {
         return [
@@ -109,6 +113,7 @@ class DataAdmin
         ];
     }
 
+    /** Konfigurasi halaman Data Admin "Role & Hak Akses": judul, kolom tabel, kartu, filter, dan data baris. */
     private static function role(): array
     {
         return [
@@ -131,6 +136,7 @@ class DataAdmin
         ];
     }
 
+    /** Konfigurasi halaman Data Admin "Unit / Fakultas": judul, kolom tabel, kartu, filter, dan data baris. */
     private static function unit(): array
     {
         return [
@@ -153,6 +159,7 @@ class DataAdmin
     }
 
     
+/** Konfigurasi halaman Data Admin "Mata Anggaran (MAK)": judul, kolom tabel, kartu, filter, dan data baris. */
 private static function mak(): array
 {
     return [
@@ -192,6 +199,7 @@ private static function mak(): array
 }
 
 
+    /** Konfigurasi halaman Data Admin "Data Permohonan": judul, kolom tabel, kartu, filter, dan data baris. */
     private static function pengajuan(): array
     {
         $pil = ['Diproses' => 'kuning', 'Perlu Revisi' => 'kuning', 'Selesai' => 'hijau', 'Ditolak' => 'merah'];
@@ -216,6 +224,7 @@ private static function mak(): array
         ];
     }
 
+    /** Konfigurasi halaman Data Admin "Data Pengadaan": judul, kolom tabel, kartu, filter, dan data baris. */
     private static function pengadaan(): array
     {
         return [
@@ -238,6 +247,7 @@ private static function mak(): array
         ];
     }
 
+    /** Konfigurasi halaman Data Admin "Dokumen": judul, kolom tabel, kartu, filter, dan data baris. */
     private static function dokumen(): array
     {
         $pil = ['Terverifikasi' => 'hijau', 'Menunggu' => 'kuning', 'Perlu Perbaikan' => 'merah'];
@@ -263,6 +273,7 @@ private static function mak(): array
     }
 
     
+/** Konfigurasi halaman Data Admin "Riwayat Persetujuan": judul, kolom tabel, kartu, filter, dan data baris. */
 private static function approval(): array
 {
     $keputusan = [
@@ -313,6 +324,44 @@ private static function approval(): array
 }
 
 
+    /** Konfigurasi halaman Data Admin "Alokasi MAK": judul, kolom tabel, kartu, filter, dan data baris. */
+    private static function alokasi(): array
+    {
+        return [
+            'judul' => 'Alokasi MAK', 'deskripsi' => 'Kelola pembagian MAK pada setiap permohonan (hasil penetapan Perencanaan).',
+            'objek' => 'Alokasi MAK', 'menu' => 'alokasi', 'tambah' => true, 'filter' => 'status',
+            'kartu' => [],
+            'kolom' => [
+                ['label' => 'No. Surat',      'tipe' => 'utama', 'kunci' => 'no_surat'],
+                ['label' => 'MAK',            'tipe' => 'teks',  'kunci' => 'mak'],
+                ['label' => 'Jenis Anggaran', 'tipe' => 'teks',  'kunci' => 'jenis'],
+                ['label' => 'Urutan',         'tipe' => 'teks',  'kunci' => 'urutan'],
+                ['label' => 'Jumlah Paket',   'tipe' => 'teks',  'kunci' => 'paket'],
+                ['label' => 'Status',         'tipe' => 'pil',   'kunci' => 'status', 'pil' => ['Berpaket' => 'hijau', 'Belum Dipaketkan' => 'kuning', 'Tidak Dipakai' => 'abu']],
+            ],
+            'baris' => [],
+        ];
+    }
+
+    /** Konfigurasi halaman Data Admin "Jadwal Termin": judul, kolom tabel, kartu, filter, dan data baris. */
+    private static function termin(): array
+    {
+        return [
+            'judul' => 'Jadwal Termin', 'deskripsi' => 'Kelola jadwal termin pembayaran setiap paket (dari Kontrak & SPK).',
+            'objek' => 'Termin', 'menu' => 'termin', 'tambah' => true, 'filter' => 'status',
+            'kartu' => [],
+            'kolom' => [
+                ['label' => 'Paket',         'tipe' => 'utama', 'kunci' => 'paket'],
+                ['label' => 'Termin',        'tipe' => 'teks',  'kunci' => 'termin'],
+                ['label' => 'Nilai Termin',  'tipe' => 'teks',  'kunci' => 'nilai'],
+                ['label' => 'Jatuh Tempo',   'tipe' => 'teks',  'kunci' => 'jatuh_tempo'],
+                ['label' => 'Status',        'tipe' => 'pil',   'kunci' => 'status', 'pil' => ['Lunas' => 'hijau', 'Diproses' => 'biru', 'Belum Ditagih' => 'kuning']],
+            ],
+            'baris' => [],
+        ];
+    }
+
+    /** Konfigurasi halaman Data Admin "Reminder": judul, kolom tabel, kartu, filter, dan data baris. */
     private static function reminder(): array
     {
         return [
@@ -335,6 +384,7 @@ private static function approval(): array
         ];
     }
 
+    /** Konfigurasi halaman Data Admin "Penerimaan Barang": judul, kolom tabel, kartu, filter, dan data baris. */
     private static function penerimaan(): array
     {
         $pil = ['Terverifikasi' => 'hijau', 'Menunggu' => 'kuning', 'Perlu Perbaikan' => 'merah'];
@@ -359,6 +409,7 @@ private static function approval(): array
         ];
     }
 
+    /** Konfigurasi halaman Data Admin "Pembayaran": judul, kolom tabel, kartu, filter, dan data baris. */
     private static function pembayaran(): array
     {
         return [
@@ -381,6 +432,7 @@ private static function approval(): array
         ];
     }
 
+    /** Konfigurasi halaman Data Admin "Notifikasi": judul, kolom tabel, kartu, filter, dan data baris. */
     private static function notifikasi(): array
     {
         return [
@@ -402,6 +454,7 @@ private static function approval(): array
         ];
     }
 
+    /** Konfigurasi halaman Data Admin "Audit Log": judul, kolom tabel, kartu, filter, dan data baris. */
     private static function audit(): array
     {
         return [
@@ -424,6 +477,7 @@ private static function approval(): array
         ];
     }
 
+    /** Konfigurasi halaman Data Admin "Referensi": judul, kolom tabel, kartu, filter, dan data baris. */
     private static function referensi(): array
     {
         return [

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Schema;
  */
 return new class extends Migration
 {
+    /** Jalankan migrasi: nominal alokasi opsional. */
     public function up(): void
     {
         Schema::table('alokasi_mak', function (Blueprint $table) {
@@ -17,6 +18,7 @@ return new class extends Migration
         });
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "nominal alokasi opsional". */
     public function down(): void
     {
         Schema::table('alokasi_mak', function (Blueprint $table) {

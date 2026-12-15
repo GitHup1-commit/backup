@@ -13,6 +13,7 @@ use Illuminate\Support\Collection;
  */
 class DataPenerimaan
 {
+    /** Seluruh pembayaran yang sudah diperintahkan atau lunas (bahan tabel Dashboard Keuangan). */
     public static function semua(): Collection
     {
         return Pembayaran::with('pengadaan.pengajuan')

@@ -88,7 +88,7 @@
             dan meneruskannya ke Keuangan.
         --}}
 
-        <form method="POST" action="{{ route('ppbj.pembayaran.terbitkan', $pembayaran['id']) }}">
+        <form method="POST" action="{{ route('ppbj.pembayaran.terbitkan', $pembayaran['id']) }}" data-konfirmasi="Perintah bayar paket {{ $pembayaran['kode'] ?? '' }} senilai {{ $pembayaran['nilai'] ?? '' }} akan diterbitkan dan diteruskan ke Keuangan untuk direalisasikan.">
             @csrf
             <input type="hidden" name="pembayaran_id" value="{{ $pembayaran['id'] }}">
 

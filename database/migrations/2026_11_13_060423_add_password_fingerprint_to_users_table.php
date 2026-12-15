@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** Jalankan migrasi: add password fingerprint to users table. */
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
@@ -15,6 +16,7 @@ return new class extends Migration
         });
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "add password fingerprint to users table". */
     public function down(): void
     {
         Schema::table('users', function (Blueprint $table) {

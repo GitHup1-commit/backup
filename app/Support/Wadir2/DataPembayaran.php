@@ -15,6 +15,7 @@ class DataPembayaran
 {
     public const STATUS_TAMPIL = [Alur::P_PERSETUJUAN_BAYAR, Alur::P_SIAP_PERINTAH, Alur::P_PEMBAYARAN, Alur::P_SELESAI];
 
+    /** Nama tahapan persetujuan bayar sesuai role: Pembayaran PPK atau Pembayaran Wadir 2. */
     public static function tahapan(string $prefixRute): string
     {
         return $prefixRute === 'ppk' ? 'Pembayaran PPK' : 'Pembayaran Wadir 2';
@@ -46,6 +47,7 @@ class DataPembayaran
             ]);
     }
 
+    /** Status ringkas persetujuan bayar bagi role tertentu (perlu keputusan, menunggu pihak lain, atau selesai). */
     public static function statusUntuk(Pengadaan $p, string $tahapan): string
     {
         if ($p->Status_pengadaan !== Alur::P_PERSETUJUAN_BAYAR) {
@@ -75,7 +77,7 @@ class DataPembayaran
         // Dokumen pembayaran termin aktif + dokumen kontrak/SPK sebagai dasar pembayaran
         $dokumen = ($bayar?->dokumen ?? collect())
             ->whereNotIn('Kategori_dokumen', ['Bukti Transfer', 'Perintah Pembayaran'])
-            ->concat($p->dokumen->whereIn('Kategori_dokumen', ['Surat Kontrak', 'SPK', 'Surat Pesanan', 'Kwitansi']))
+            ->concat($p->dokumen->whereIn('Kategori_dokumen', \App\Models\Referensi::semuaNilai('Jenis Dokumen Kontrak')))
             ->sortByDesc('Id_dokumen')
             ->map(fn ($d) => Format::berkas($d))
             ->values()
@@ -111,6 +113,7 @@ class DataPembayaran
         ];
     }
 
+    /** Nomor paket pembayaran berpola PAY/PBJ/tahun/id-termin. */
     public static function idPaket(Pengadaan $p, int $termin): string
     {
         return sprintf('PAY/PBJ/%s/%04d-%d', now()->format('Y'), $p->Id_pengadaan, $termin);

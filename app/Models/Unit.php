@@ -21,6 +21,7 @@ class Unit extends Model
         'Nama_unit',
     ];
 
+    /** Relasi HasMany: pengguna di unit ini (banyak User). */
     public function users(): HasMany
     {
         return $this->hasMany(User::class, 'Id_unit', 'Id_unit');

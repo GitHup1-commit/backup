@@ -26,6 +26,7 @@ class DokumenFile extends Model
         'Tanggal_dokumen' => 'date',
     ];
 
+    /** Relasi BelongsTo: permohonan asal (satu PengajuanSurat). */
     public function pengajuan(): BelongsTo
     {
         return $this->belongsTo(
@@ -34,6 +35,7 @@ class DokumenFile extends Model
             'Id_pengajuan'
         );
     }
+    /** Relasi BelongsTo: pembayaran (satu Pembayaran). */
     public function pembayaran(): BelongsTo
 {
     return $this->belongsTo(
@@ -42,6 +44,7 @@ class DokumenFile extends Model
         'Id_pembayaran'
     );
 }
+/** Relasi BelongsTo: paket pengadaan (satu Pengadaan). */
 public function pengadaan(): BelongsTo
 {
     return $this->belongsTo(

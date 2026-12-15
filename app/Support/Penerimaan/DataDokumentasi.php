@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class DataDokumentasi
 {
+    /** Seluruh paket yang sedang dikirim atau sudah diterima (bahan tabel Dashboard Perlengkapan). */
     public static function semua(): Collection
     {
         return Pengadaan::with(['pengajuan', 'penerimaan'])

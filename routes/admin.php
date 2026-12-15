@@ -89,6 +89,12 @@ Route::delete('/unit/{id}', [UnitController::class, 'destroy'])
     ->whereNumber('id')
     ->name('unit.destroy');
 
+    // CRUD data transaksi (pengajuan, paket, dokumen, approval, reminder, penerimaan, pembayaran, notifikasi)
+    $bagianKelola = implode('|', \App\Support\Admin\KelolaData::BAGIAN);
+    Route::post('/kelola/{bagian}', [\App\Http\Controllers\Admin\KelolaDataController::class, 'store'])->where('bagian', $bagianKelola)->name('kelola.store');
+    Route::put('/kelola/{bagian}/{id}', [\App\Http\Controllers\Admin\KelolaDataController::class, 'update'])->where('bagian', $bagianKelola)->whereNumber('id')->name('kelola.update');
+    Route::delete('/kelola/{bagian}/{id}', [\App\Http\Controllers\Admin\KelolaDataController::class, 'destroy'])->where('bagian', $bagianKelola)->whereNumber('id')->name('kelola.destroy');
+
     // 13 halaman daftar (MASTER DATA, TRANSAKSI, SISTEM) memakai satu controller dan satu view generik; yang berbeda hanya datanya
     foreach (DataAdmin::BAGIAN as $bagian) {
     // Halaman pengguna akan ditangani secara khusus.

@@ -47,19 +47,21 @@ class PengadaanController extends Controller
             'nilai_sisa' => \App\Support\Format::rupiah($a['sisa_anggaran']),
             'jumlah_paket' => count($a['paket']) . ' paket',
             // Status per MAK: belum punya paket / sudah punya paket
-            'status' => count($a['paket']) === 0 ? 'belum' : 'sudah',
+            'status' => count($a['paket']) > 0 ? 'sudah' : ($a['tidak_dipakai'] ? 'tidak' : 'belum'),
         ]);
-        $daftar = $this->paginasiDaftar($request, $semua, ['belum', 'sudah']);
+        $daftar = $this->paginasiDaftar($request, $semua, ['belum', 'sudah', 'tidak']);
 
         return view('ppbj.pengadaan.index', [
             'ringkasan' => [
                 ['jumlah' => $semua->where('status', 'belum')->count(), 'status' => 'belum', 'label' => "MAK Belum\nDipaketkan"],
                 ['jumlah' => $semua->where('status', 'sudah')->count(), 'status' => 'sudah', 'label' => "MAK Sudah\nDipaketkan"],
+                ['jumlah' => $semua->where('status', 'tidak')->count(), 'status' => 'tidak', 'label' => "MAK Tidak\nDipakai"],
                 ['jumlah' => $semua->count(), 'status' => '', 'label' => "Total\nMAK"],
             ],
         ] + $daftar);
     }
 
+    /** Halaman Metode Pengadaan satu paket: metode, penanggung jawab sesuai nilai paket, vendor, dan dokumen pengadaan. */
     public function show(int $id)
     {
         $pengadaan = DataPpbj::detailPengadaan($id);
@@ -68,6 +70,7 @@ class PengadaanController extends Controller
         return view('ppbj.pengadaan.show', ['pengadaan' => $pengadaan]);
     }
 
+    /** Simpan draf atau kirim paket untuk reviu: validasi penanggung jawab sesuai nilai paket, tetapkan PP/PPK, lalu ubah status sesuai jalur (Langsung/PP/PPK). */
     public function update(Request $request, int $id)
     {
         $pengadaan = Pengadaan::with('dokumen')->findOrFail($id);
@@ -80,18 +83,30 @@ class PengadaanController extends Controller
         $dokumenLama = $pengadaan->dokumen->where('Kategori_dokumen', self::KATEGORI_DOKUMEN)->isNotEmpty();
         $wajib = $kirim ? 'required' : 'nullable';
 
+        // Jalur reviu ditentukan nilai paket: < Rp50 jt Langsung, Rp50-200 jt PP lalu PPK, > Rp200 jt PPK
+        $routing = \App\Support\MetodePengadaan::routing((float) $pengadaan->Nominal_anggaran);
+
+        // Penanggung jawab reviu: langsung | pp:{id} | ppk:{id}. Bila PPK yang dipilih, ia menjadi PPK paket ini.
+        // Isian PPK terpisah (id_ppk) hanya ada untuk jalur PP, karena paket direviu ulang oleh PPK setelah PP.
+        $penanggung = (string) $request->input('penanggung_jawab', '');
+        if (preg_match('/^ppk:(\d+)$/', $penanggung, $m)) {
+            $request->merge(['id_ppk' => (int) $m[1]]);
+        }
+
         $validated = $request->validate([
+            'penanggung_jawab' => ['nullable', 'string', 'regex:/^(langsung|pp:\d+|ppk:\d+)$/'],
             // Metode diisi manual; jenis pengadaan sudah ditetapkan saat pembentukan paket
             'metode_pengadaan' => [$wajib, 'nullable', Rule::in(Referensi::opsi('Metode Pengadaan'))],
             'vendor' => [$wajib, 'nullable', 'string', 'max:255'],
             'catatan' => ['nullable', 'string', 'max:2000'],
-            'id_ppk' => [$wajib, 'nullable', 'integer', Rule::exists('users', 'Id_user')],
+            'id_ppk' => [($kirim && $routing !== 'Langsung') ? 'required' : 'nullable', 'integer', Rule::exists('users', 'Id_user')],
             'dokumen_resmi' => [($kirim && ! $dokumenLama) ? 'required' : 'nullable', 'array', 'max:10'],
             'dokumen_resmi.*' => ['file', 'mimes:pdf,xlsx,jpg,jpeg', 'max:10240'],
         ], [
             'dokumen_resmi.required' => 'Dokumen pengadaan wajib diunggah sebelum paket dikirim untuk review.',
             'metode_pengadaan.required' => 'Metode pengadaan wajib dipilih.',
-            'id_ppk.required' => 'PPK penanggung jawab wajib dipilih.',
+            'id_ppk.required' => $routing === 'PP' ? 'Penanggung jawab akhir (PPK) wajib dipilih.' : 'Penanggung jawab PPK wajib dipilih.',
+            'penanggung_jawab.regex' => 'Penanggung jawab tidak valid.',
         ]);
 
         $this->pastikanRole($validated['id_ppk'] ?? null, 'PPK', 'id_ppk');
@@ -102,12 +117,22 @@ class PengadaanController extends Controller
             throw ValidationException::withMessages(['anggaran_akhir' => 'Anggaran akhir tidak boleh melebihi pagu paket (' . Format::rupiah($pengadaan->Nominal_anggaran) . ').']);
         }
 
-        // Routing reviu otomatis berdasarkan nilai pengadaan (anggaran akhir, bila kosong pagu paket)
-        $routing = \App\Support\MetodePengadaan::routing($akhir > 0 ? $akhir : (float) $pengadaan->Nominal_anggaran);
-        // Rp50-200 juta: PP ditunjuk otomatis oleh sistem (PP aktif dengan beban tinjauan paling sedikit)
+        // Penanggung jawab harus sesuai percabangan nominal (< Rp50 jt Langsung, Rp50-200 jt PP, > Rp200 jt PPK)
+        $tipeSesuai = ['Langsung' => 'langsung', 'PP' => 'pp', 'PPK' => 'ppk'][$routing];
+        $tipeDipilih = $penanggung === '' ? null : explode(':', $penanggung)[0];
+        if ($tipeDipilih !== null && $tipeDipilih !== $tipeSesuai) {
+            throw ValidationException::withMessages(['penanggung_jawab' => 'Nilai paket ' . Format::rupiah($pengadaan->Nominal_anggaran)
+                . ' termasuk "' . \App\Support\MetodePengadaan::labelRouting($routing) . '"; pilih penanggung jawab ' . strtoupper($tipeSesuai === 'langsung' ? 'Pengadaan Langsung' : $tipeSesuai) . '.']);
+        }
+        $ppDipilih = $tipeDipilih === 'pp' ? (int) explode(':', $penanggung)[1] : null;
+        if ($ppDipilih) {
+            $this->pastikanRole($ppDipilih, 'PP', 'penanggung_jawab');
+        }
+
+        // Rp50-200 juta: PP dipilih PPBJ; bila tidak dipilih, ditunjuk otomatis (PP aktif dengan beban tinjauan paling sedikit)
         $validated['id_pp'] = null;
         if ($routing === 'PP') {
-            $validated['id_pp'] = $pengadaan->penugasanPP?->Id_user_pp ?: self::pilihPpOtomatis();
+            $validated['id_pp'] = $ppDipilih ?: ($pengadaan->penugasanPP?->Id_user_pp ?: self::pilihPpOtomatis());
             if ($kirim && ! $validated['id_pp']) {
                 throw ValidationException::withMessages(['id_pp' => 'Belum ada akun PP aktif untuk meninjau paket Rp50-200 juta. Hubungi Admin.']);
             }
@@ -217,6 +242,7 @@ class PengadaanController extends Controller
         );
     }
 
+    /** Pastikan pengguna yang dipilih memiliki role yang diharapkan (PP atau PPK); bila tidak, lempar error validasi pada field terkait. */
     private function pastikanRole(?int $idUser, string $role, string $field): void
     {
         if ($idUser && User::where('Id_user', $idUser)->first()?->namaRole() !== $role) {

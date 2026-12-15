@@ -30,7 +30,7 @@
 
 {{-- Judul tabel mengikuti mockup ("Daftar Penerimaan"). Tombol "Detail" menuju Detail Kontrak (ppbj.kontrak.show) --}}
 <x-ppbj.dashboard :ringkasan="$ringkasan" judul-tabel="Daftar Penerimaan" :kolom="$kolom" :baris="$baris"
-                  :pil-status="$pilStatus" :total="$total" :paginasi="$paginasi" :filter="$filter" :opsi-filter="$opsiFilter ?? null"
+                  :pil-status="$pilStatus" jenis-pil="paket" :total="$total" :paginasi="$paginasi" :filter="$filter" :opsi-filter="$opsiFilter ?? null"
                   :url-halaman="route('ppbj.kontrak.index')" rute-detail="ppbj.kontrak.show" />
 
 @endsection

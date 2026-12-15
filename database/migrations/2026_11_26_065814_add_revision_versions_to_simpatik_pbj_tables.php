@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** Jalankan migrasi: add revision versions to simpatik pbj tables. */
     public function up(): void
     {
         Schema::table('pengajuan_surat', function (Blueprint $table) {
@@ -33,6 +34,7 @@ return new class extends Migration
             ->update(['Versi_pengadaan' => 1]);
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "add revision versions to simpatik pbj tables". */
     public function down(): void
     {
         Schema::table('riwayat_approval', function (Blueprint $table) {

@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** Jalankan migrasi: create mak table. */
     public function up(): void
     {
         Schema::create('mak', function (Blueprint $table) {
@@ -17,6 +18,7 @@ return new class extends Migration
         });
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "create mak table". */
     public function down(): void
     {
         Schema::dropIfExists('mak');

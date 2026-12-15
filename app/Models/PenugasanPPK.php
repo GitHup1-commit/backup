@@ -18,6 +18,7 @@ class PenugasanPPK extends Model
         'Id_user_ppk',
     ];
 
+    /** Relasi BelongsTo: paket pengadaan (satu Pengadaan). */
     public function pengadaan(): BelongsTo
     {
         return $this->belongsTo(
@@ -27,6 +28,7 @@ class PenugasanPPK extends Model
         );
     }
 
+    /** Relasi BelongsTo: petugas yang ditugaskan (satu User). */
     public function petugas(): BelongsTo
     {
         return $this->belongsTo(

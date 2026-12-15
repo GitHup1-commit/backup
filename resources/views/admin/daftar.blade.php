@@ -26,7 +26,7 @@
 <div class="xl:pr-4">
 
     {{-- GRID KARTU RINGKASAN --}}
-    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section class="grid grid-cols-1 gap-4 {{ \App\Support\Tata::gridKartu(count($summaryCards)) }}">
 
         @foreach ($summaryCards as $kartu)
         <x-kartu-statistik :jumlah="$kartu['jumlah']" :label="$kartu['label']" :status="$kartu['status'] ?? null" :url="$kartu['url'] ?? null" />
@@ -157,7 +157,19 @@
                 {{-- TOMBOL TAMBAH --}}
 @if ($tampilTambah)
 
-    @if ($menuAktif === 'pengguna')
+    @if ($kelola ?? null)
+
+        <button
+            type="button"
+            data-tambah-detail-admin
+            data-store-url="{{ route('admin.kelola.store', $kelola) }}"
+            class="flex h-[34px] items-center gap-1.5 rounded-lg bg-tosca-900 px-[18px] text-[14px] font-semibold text-white transition hover:bg-tosca-800"
+        >
+            <span class="text-[16px] leading-none">+</span>
+            Tambah
+        </button>
+
+    @elseif ($menuAktif === 'pengguna')
 
         <a
             href="{{ route('admin.pengguna.create') }}"
@@ -227,7 +239,7 @@
         {{-- TABEL DATA --}}
         <div class="overflow-x-auto">
 
-            <table class="w-full min-w-[900px] table-fixed text-left">
+            <table class="tabel-simpatik w-full min-w-[900px] table-fixed text-left">
 
                 <colgroup>
 
@@ -235,7 +247,7 @@
                         <col>
                     @endforeach
 
-                    <col class="w-[95px]">
+                    <col class="{{ ($ruteDetail && ($kelola ?? null)) ? 'w-[130px]' : 'w-[95px]' }}">
 
                 </colgroup>
 
@@ -263,7 +275,7 @@
 
                     @foreach ($rows as $b)
 
-                        <tr class="h-[57px] border-b border-gray-100">
+                        <tr class="h-[57px] border-b border-gray-100 {{ ($ruteDetail && ! ($kelola ?? null)) ? 'cursor-pointer' : '' }}" @if ($ruteDetail && ! ($kelola ?? null)) data-tautan="{{ route($ruteDetail, $b['id']) }}" title="Klik untuk melihat detail" @endif>
 
                             @foreach ($tableHeaders as $k)
 
@@ -333,7 +345,7 @@
                             {{-- KOLOM AKSI --}}
                             <td>
 
-                                @if ($ruteDetail)
+                                @if ($ruteDetail && ! ($kelola ?? null))
 
                                     <a
                                         href="{{ route($ruteDetail, $b['id']) }}"
@@ -350,8 +362,13 @@
     data-buka-detail-admin
     data-detail="{{ json_encode($b, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}"
 
-    @if ($menuAktif === 'pengguna')
+    @if ($kelola ?? null)
+    data-update-url="{{ route('admin.kelola.update', [$kelola, $b['id']]) }}"
+    data-delete-url="{{ route('admin.kelola.destroy', [$kelola, $b['id']]) }}"
+
+@elseif ($menuAktif === 'pengguna')
     data-update-url="{{ route('admin.pengguna.update', $b['id']) }}"
+    data-delete-url="{{ route('admin.pengguna.destroy', $b['id']) }}"
 
 @elseif ($menuAktif === 'mak')
     data-update-url="{{ route('admin.mak.update', $b['id']) }}"
@@ -374,6 +391,16 @@
 >
     Detail
 </button>
+
+@if ($ruteDetail)
+<a
+    href="{{ route($ruteDetail, $b['id']) }}"
+    title="Lacak alur pengadaan"
+    class="ml-1 inline-flex h-[28px] items-center justify-center rounded-md border border-tosca-900 px-2 text-[11px] font-semibold text-tosca-900 transition hover:bg-tosca-50"
+>
+    Lacak
+</a>
+@endif
 
 
                                 @endif
@@ -422,12 +449,13 @@
 @endif
 
 {{-- MODAL DETAIL / EDIT --}}
-@if ($detail && ! $ruteDetail)
+@if ($detail && (! $ruteDetail || ($kelola ?? null)))
 
     <x-admin.modal-detail
         :objek="$detail['objek']"
         :judul="$detail['judul']"
         :fields="$detail['fields']"
+        :baca-saja="$menuAktif === 'audit'"
     />
 
 @endif

@@ -82,6 +82,7 @@ public static function daftar(): Collection
  * null jika tidak ditemukan.
  */
 
+/** Detail satu permohonan untuk Perencanaan: data surat, lampiran, persetujuan, dan MAK yang sudah dipilih. */
 public static function cari(int $id): ?array
 {
     $pengajuan = PengajuanSurat::with([
@@ -283,6 +284,7 @@ public static function opsiMak(): array
 
     /** Data halaman Split MAK untuk satu permohonan; null jika tidak ditemukan */
     
+/** Data halaman Split MAK; hanya untuk permohonan yang sudah disetujui Wadir 2 dan PPK. */
 public static function split(int $id): ?array
 {
     $pengajuan = PengajuanSurat::query()

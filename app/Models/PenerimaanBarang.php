@@ -30,11 +30,13 @@ class PenerimaanBarang extends Model
         'Dicatat_pada' => 'datetime',
     ];
 
+    /** Relasi BelongsTo: paket pengadaan (satu Pengadaan). */
     public function pengadaan(): BelongsTo
     {
         return $this->belongsTo(Pengadaan::class, 'Id_pengadaan', 'Id_pengadaan');
     }
 
+    /** Relasi BelongsTo: petugas yang ditugaskan (satu User). */
     public function petugas(): BelongsTo
     {
         return $this->belongsTo(User::class, 'Id_user_perlengkapan', 'Id_user');

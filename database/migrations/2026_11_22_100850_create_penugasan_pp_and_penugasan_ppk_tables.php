@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
+    /** Jalankan migrasi: create penugasan pp and penugasan ppk tables. */
     public function up(): void
     {
         // Tabel penugasan Pejabat Pengadaan (PP)
@@ -74,6 +75,7 @@ return new class extends Migration
             });
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "create penugasan pp and penugasan ppk tables". */
     public function down(): void
     {
         Schema::dropIfExists('penugasan_ppk');

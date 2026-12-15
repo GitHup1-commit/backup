@@ -87,8 +87,21 @@ class Alur
                 'Judul' => $judul,
                 'Pesan' => $pesan,
                 'Icon' => $opsi['icon'] ?? 'approval',
-                'Tautan' => is_callable($opsi['tautan'] ?? null) ? ($opsi['tautan'])($idUser) : ($opsi['tautan'] ?? null),
+                'Tautan' => $tautan = is_callable($opsi['tautan'] ?? null) ? ($opsi['tautan'])($idUser) : ($opsi['tautan'] ?? null),
             ]);
+
+            // Salinan ke email (opsional). Masuk antrean agar proses tidak menunggu SMTP; kegagalan tidak menghentikan alur.
+            if (config('simpatik.email_notifikasi')) {
+                try {
+                    $user = User::find($idUser);
+                    if ($user?->Email_user) {
+                        \Illuminate\Support\Facades\Mail::to($user->Email_user)
+                            ->queue(new \App\Mail\NotifikasiSimpatik($judul, $pesan, $tautan, (string) $user->Nama_lengkap));
+                    }
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
         }
     }
 
@@ -201,6 +214,15 @@ class Alur
     }
 
     /** Tandai pengajuan selesai jika seluruh alokasi sudah berpaket dan seluruh paket selesai */
+    /** Sisa nilai permohonan yang belum dibagi ke paket (paket batal tidak dihitung) */
+    public static function sisaAnggaran(PengajuanSurat $pengajuan): float
+    {
+        $terpakai = (float) $pengajuan->pengadaan()->where('Status_pengadaan', '<>', self::P_DIBATALKAN)->sum('Nominal_anggaran');
+
+        return max(0, $pengajuan->nominalAngka() - $terpakai);
+    }
+
+    /** Tandai permohonan Selesai bila seluruh MAK sudah berpaket atau tidak dipakai dan seluruh paket aktif sudah selesai; kabari User Unit. */
     public static function periksaPengajuanSelesai(PengajuanSurat $pengajuan): void
     {
         $paket = $pengajuan->pengadaan()->where('Status_pengadaan', '<>', self::P_DIBATALKAN)->get();
@@ -209,11 +231,13 @@ class Alur
             return;
         }
 
+        // MAK tanpa paket hanya boleh ada bila ditandai "Tidak Dipakai" atau anggaran permohonan sudah habis dipaketkan
         $alokasiTanpaPaket = $pengajuan->alokasiMak()
+            ->where(fn ($q) => $q->whereNull('Status_alokasi')->orWhere('Status_alokasi', '<>', \App\Models\AlokasiMak::TIDAK_DIPAKAI))
             ->whereDoesntHave('pengadaan', fn ($q) => $q->where('Status_pengadaan', '<>', self::P_DIBATALKAN))
             ->exists();
 
-        if ($alokasiTanpaPaket) {
+        if ($alokasiTanpaPaket && self::sisaAnggaran($pengajuan) > 0) {
             return;
         }
 
@@ -327,7 +351,7 @@ class Alur
             5 => ['PPBJ', 'PPBJ / Pokja', ['Kirim Review'], 'PPBJ menyusun paket, metode, dan dokumen pengadaan.'],
             6 => ['Review PP/PPK', match ($routing) {
                 'Langsung' => 'Pengadaan Langsung (<Rp50 juta, tanpa reviu)',
-                'PP' => 'Direviu PP (Rp50-200 juta)',
+                'PP' => 'Direviu PP lalu PPK (Rp50-200 juta)',
                 'PPK' => 'Direviu PPK (>Rp200 juta)',
                 default => 'Routing sesuai nilai pengadaan',
             }, ['Review PPK Disetujui', 'Review PP Disetujui', 'Kirim Review'], $paket ? 'Posisi saat ini: ' . self::posisiPaket($paket) . '.' : 'Dokumen pengadaan sedang direviu PP/PPK.'],
@@ -392,6 +416,7 @@ class Alur
         return Pengadaan::where('Id_pengadaan', $id)->lockForUpdate()->firstOrFail();
     }
 
+    /** Jalankan fungsi di dalam transaksi database. */
     public static function transaksi(callable $fn): mixed
     {
         return DB::transaction($fn);

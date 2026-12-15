@@ -35,6 +35,7 @@ Route::prefix('ppbj')
     Route::get('/paket/alokasi/{id}', [PaketPengadaanController::class, 'split'])->whereNumber('id')->name('paket.split');
     Route::post('/paket/alokasi/{id}', [PaketPengadaanController::class, 'simpanSplit'])->whereNumber('id')->name('paket.split.simpan');
     Route::delete('/paket/{id}', [PaketPengadaanController::class, 'destroy'])->whereNumber('id')->name('paket.destroy');
+    Route::post('/paket/alokasi/{id}/tidak-dipakai', [PaketPengadaanController::class, 'tandaiTidakDipakai'])->whereNumber('id')->name('paket.tidak-dipakai');
 
     // Lihat Permohonan: memakai ulang tampilan Detail Permohonan (komponen ppk.tracking.tahap.memo) dengan layout PPBJ
     Route::get('/pengadaan/{id}/permohonan', [PengadaanController::class, 'permohonan'])->whereNumber('id')->name('permohonan.show');

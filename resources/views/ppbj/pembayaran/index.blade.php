@@ -32,7 +32,7 @@
 
 {{-- Judul tabel mengikuti mockup ("Daftar Penerimaan"). Tombol "Detail" menuju satu halaman yang berganti tampilan menurut status (ppbj.pembayaran.show) --}}
 <x-ppbj.dashboard :ringkasan="$ringkasan" judul-tabel="Daftar Penerimaan" :kolom="$kolom" :baris="$baris"
-                  :pil-status="$pilStatus" :total="$total" :paginasi="$paginasi" :filter="$filter" :opsi-filter="$opsiFilter ?? null"
+                  :pil-status="$pilStatus" jenis-pil="paket" :total="$total" :paginasi="$paginasi" :filter="$filter" :opsi-filter="$opsiFilter ?? null"
                   :url-halaman="route('ppbj.pembayaran.index')" rute-detail="ppbj.pembayaran.show" />
 
 @endsection

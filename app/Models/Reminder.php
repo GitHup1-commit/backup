@@ -27,6 +27,7 @@ class Reminder extends Model
         'Tanggal_alarm_H2' => 'date',
     ];
 
+    /** Relasi BelongsTo: paket pengadaan (satu Pengadaan). */
     public function pengadaan(): BelongsTo
     {
         return $this->belongsTo(

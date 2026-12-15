@@ -13,6 +13,7 @@ use Illuminate\Validation\Rule;
 /** Aksi Profil yang sama untuk semua role: ubah data diri, ubah kata sandi, dan preferensi notifikasi. */
 class ProfilController extends Controller
 {
+    /** Simpan perubahan data profil (nama, NIP, unit, foto) pengguna yang login. */
     public function update(Request $request)
     {
         $user = Auth::user();
@@ -50,6 +51,7 @@ class ProfilController extends Controller
         return back()->with('success', 'Profil berhasil diperbarui.');
     }
 
+    /** Ganti kata sandi setelah memeriksa kata sandi lama. */
     public function password(Request $request)
     {
         $user = Auth::user();
@@ -73,6 +75,7 @@ class ProfilController extends Controller
         return back()->with('success', 'Kata sandi berhasil diubah.');
     }
 
+    /** Simpan preferensi notifikasi pengguna (pengingat H-2 dan ringkasan). */
     public function preferensi(Request $request)
     {
         $user = Auth::user();

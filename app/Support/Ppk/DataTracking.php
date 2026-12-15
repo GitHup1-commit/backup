@@ -13,6 +13,7 @@ use Illuminate\Support\Collection;
  */
 class DataTracking
 {
+    /** Seluruh permohonan non-draf untuk tabel Tracking (nomor surat, judul, tahap, status). */
     public static function daftar(): Collection
     {
         return PengajuanSurat::with('pengadaan')
@@ -39,6 +40,7 @@ class DataTracking
             ]);
     }
 
+    /** Status ringkas permohonan untuk tabel Tracking; tahap 9-10 ditandai "pembayaran". */
     public static function status(PengajuanSurat $p): string
     {
         $ringkas = Alur::statusRingkas($p->Status_surat);
@@ -50,6 +52,7 @@ class DataTracking
         return $ringkas;
     }
 
+    /** Data Detail Tracking satu permohonan: informasi pengadaan, pilihan paket, dan 10 tahap alur (mengikuti paket terpilih). */
     public static function cari(int $id, mixed $idPaket = null): ?array
     {
         $p = PengajuanSurat::with(['pengadaan', 'pemohon'])->find($id);

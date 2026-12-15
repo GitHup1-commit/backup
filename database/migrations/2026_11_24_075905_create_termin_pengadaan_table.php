@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
+    /** Jalankan migrasi: create termin pengadaan table. */
     public function up(): void
     {
         Schema::create('termin_pengadaan', function (Blueprint $table) {
@@ -48,6 +49,7 @@ return new class extends Migration
         ');
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "create termin pengadaan table". */
     public function down(): void
     {
         DB::statement('

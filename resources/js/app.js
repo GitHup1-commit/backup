@@ -7,11 +7,13 @@
 // ---------- 1. Format nominal Rupiah ----------
 const POLA_NOMINAL = /(nominal|anggaran|nilai|jumlah_dibayar|bruto|netto|harga)/i;
 
+/** True bila elemen adalah isian nominal rupiah (input[data-nominal]) yang perlu diformat ribuan. */
 const isianNominal = (el) => el instanceof HTMLInputElement
     && el.type === 'text'
     && !el.readOnly
     && (el.hasAttribute('data-rupiah') || (el.inputMode === 'numeric' && POLA_NOMINAL.test(el.name || '')));
 
+/** Format isi isian menjadi angka dengan pemisah ribuan (titik) sambil menjaga posisi kursor. */
 const formatRibuan = (el) => {
     const angka = el.value.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
     const baru = angka ? Number(angka).toLocaleString('id-ID') : '';
@@ -31,6 +33,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // ---------- 2. Pop up konfirmasi form ----------
 let modal = null;
 
+/** Buat (sekali) elemen modal konfirmasi bersama yang dipakai semua formulir ber-data-konfirmasi. */
 const buatModal = () => {
     modal = document.createElement('div');
     modal.id = 'modal-konfirmasi-global';
@@ -57,6 +60,7 @@ const buatModal = () => {
     return modal;
 };
 
+/** Tampilkan modal konfirmasi; resolve true bila pengguna menekan tombol setuju, false bila batal/Esc/klik di luar. */
 const tanyaKonfirmasi = ({ judul, pesan, label, bahaya }) => new Promise((selesai) => {
     const m = modal ?? buatModal();
     m.querySelector('[data-judul]').textContent = judul;
@@ -69,6 +73,7 @@ const tanyaKonfirmasi = ({ judul, pesan, label, bahaya }) => new Promise((selesa
     m.classList.add('flex');
     document.body.classList.add('overflow-hidden');
 
+    // Tutup modal, lepas semua pendengar event, lalu kembalikan hasil pilihan
     const tutup = (hasil) => {
         m.classList.add('hidden');
         m.classList.remove('flex');
@@ -79,6 +84,7 @@ const tanyaKonfirmasi = ({ judul, pesan, label, bahaya }) => new Promise((selesa
         document.removeEventListener('keydown', esc);
         selesai(hasil);
     };
+    // Pendengar tombol setuju/batal, klik di luar kotak, dan tombol Esc
     const setuju = () => tutup(true);
     const batal = () => tutup(false);
     const luar = (e) => { if (e.target === m) tutup(false); };
@@ -117,4 +123,20 @@ document.addEventListener('submit', async (e) => {
     if (tombol && typeof form.requestSubmit === 'function') form.requestSubmit(tombol);
     else form.submit();
     setTimeout(() => { delete form.dataset.terkonfirmasi; }, 1500);
+});
+
+/**
+ * Baris tabel yang dapat diklik (tr[data-tautan]): klik di mana saja pada baris membuka halaman detail.
+ * Klik pada tautan, tombol, atau isian di dalam baris tetap menjalankan fungsinya sendiri.
+ * Ctrl/Cmd + klik atau klik tengah membuka detail di tab baru.
+ */
+document.addEventListener('click', (e) => {
+    const baris = e.target.closest('tr[data-tautan]');
+    if (!baris || e.target.closest('a, button, input, select, textarea, label, form')) return;
+    if (e.ctrlKey || e.metaKey) window.open(baris.dataset.tautan, '_blank');
+    else window.location.href = baris.dataset.tautan;
+});
+document.addEventListener('auxclick', (e) => {
+    const baris = e.target.closest('tr[data-tautan]');
+    if (e.button === 1 && baris && !e.target.closest('a, button')) window.open(baris.dataset.tautan, '_blank');
 });

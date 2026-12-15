@@ -13,39 +13,98 @@ use Illuminate\Http\Request;
  */
 trait KelolaNotifikasi
 {
-    /** Tab filter yang diizinkan pada query string ?tab= */
-    private const TAB_NOTIFIKASI = ['semua', 'belum-dibaca', 'approval', 'reminder'];
+    /**
+     * Tab filter per role: kunci tab => [label, topik yang dicakup]. "semua" dan "belum-dibaca" selalu ada.
+     * Topik ditentukan dari judul/kategori notifikasi (lihat topik()).
+     */
+    private const TAB_ROLE = [
+        'unit' => [
+            'permohonan' => ['Permohonan', ['permohonan']],
+            'proses' => ['Proses Pengadaan', ['reviu', 'kontrak', 'pengiriman', 'pembayaran']],
+            'status' => ['Selesai & Batal', ['status']],
+        ],
+        'wadir2' => [
+            'permohonan' => ['Permohonan & MAK', ['permohonan']],
+            'pembayaran' => ['Persetujuan Bayar', ['pembayaran']],
+            'pengingat' => ['Pengingat', ['pengingat']],
+        ],
+        'ppk' => [
+            'permohonan' => ['Permohonan & MAK', ['permohonan']],
+            'reviu' => ['Reviu Dokumen', ['reviu', 'kontrak']],
+            'pembayaran' => ['Persetujuan Bayar', ['pembayaran']],
+            'pengingat' => ['Pengingat', ['pengingat']],
+        ],
+        'perencanaan' => [
+            'permohonan' => ['Permohonan & MAK', ['permohonan']],
+            'status' => ['Selesai & Batal', ['status']],
+        ],
+        'ppbj' => [
+            'permohonan' => ['Permohonan', ['permohonan']],
+            'reviu' => ['Reviu', ['reviu']],
+            'kontrak' => ['Kontrak & Barang', ['kontrak', 'pengiriman']],
+            'pembayaran' => ['Pembayaran', ['pembayaran']],
+            'pengingat' => ['Pengingat', ['pengingat']],
+        ],
+        'pp' => [
+            'reviu' => ['Reviu Dokumen', ['reviu', 'kontrak']],
+            'status' => ['Selesai & Batal', ['status']],
+        ],
+        'penerimaan' => [
+            'pengiriman' => ['Pengiriman Barang', ['kontrak', 'pengiriman']],
+            'pengingat' => ['Pengingat', ['pengingat']],
+        ],
+        'keuangan' => [
+            'pembayaran' => ['Pembayaran', ['pembayaran']],
+            'pengingat' => ['Pengingat', ['pengingat']],
+        ],
+    ];
 
     abstract protected function prefixRute(): string;
 
     abstract protected function urlDetail(object $notifikasi): string;
 
-    /** Halaman Notifikasi: daftar dengan filter tab (?tab=) di sisi server */
+    /** Topik notifikasi berdasarkan kategori dan kata kunci judul */
+    public static function topik(object $n): string
+    {
+        $judul = mb_strtolower((string) $n->title);
+
+        return match (true) {
+            $n->category === 'Reminder' || str_contains($judul, 'pengingat') => 'pengingat',
+            (bool) preg_match('/pembayaran|bayar|termin|kuitansi|invoice/', $judul) => 'pembayaran',
+            (bool) preg_match('/barang|pengiriman|penerimaan/', $judul) => 'pengiriman',
+            (bool) preg_match('/kontrak|spk/', $judul) => 'kontrak',
+            (bool) preg_match('/review|reviu|dikembalikan|perbaikan|dokumen pengadaan/', $judul) => 'reviu',
+            (bool) preg_match('/selesai|dibatalkan|batal/', $judul) => 'status',
+            default => 'permohonan',
+        };
+    }
+
+    /** Halaman Notifikasi: daftar dengan filter tab (?tab=) di sisi server, tab menyesuaikan role */
     public function index(Request $request)
     {
-        $tab = in_array($request->query('tab'), self::TAB_NOTIFIKASI, true) ? $request->query('tab') : 'semua';
+        $tabRole = self::TAB_ROLE[$this->prefixRute()] ?? [];
+        $daftarTab = ['semua' => 'Semua', 'belum-dibaca' => 'Belum Dibaca'] + array_map(fn ($t) => $t[0], $tabRole);
+        $tab = array_key_exists((string) $request->query('tab'), $daftarTab) ? $request->query('tab') : 'semua';
 
-        $semua = DataNotifikasi::semua()->each(fn (object $n) => $n->detail_url = $n->tautan ?: $this->urlDetail($n));
+        $semua = DataNotifikasi::semua()->each(function (object $n) {
+            $n->detail_url = $n->tautan ?: $this->urlDetail($n);
+            $n->topik = self::topik($n);
+        });
 
-        // Jumlah pada setiap tab dihitung dari seluruh data
-        $jumlahTab = [
-            'semua'        => $semua->count(),
-            'belum-dibaca' => $semua->where('is_read', false)->count(),
-            'approval'     => $semua->where('category', 'Approval')->count(),
-            'reminder'     => $semua->where('category', 'Reminder')->count(),
-        ];
-
-        $notifikasi = match ($tab) {
+        $saring = fn (string $kunci) => match ($kunci) {
+            'semua' => $semua,
             'belum-dibaca' => $semua->where('is_read', false),
-            'approval'     => $semua->where('category', 'Approval'),
-            'reminder'     => $semua->where('category', 'Reminder'),
-            default        => $semua,
+            default => $semua->whereIn('topik', $tabRole[$kunci][1]),
         };
 
+        // Jumlah pada setiap tab dihitung dari seluruh data
+        $jumlahTab = collect($daftarTab)->map(fn ($label, $kunci) => $saring($kunci)->count())->all();
+
         return view($this->prefixRute() . '.notifikasi.index', [
-            'notifikasi' => $notifikasi->values(),
+            'notifikasi' => $saring($tab)->values(),
             'jumlahTab'  => $jumlahTab,
             'tabAktif'   => $tab,
+            'daftarTab'  => $daftarTab,
         ]);
     }
 

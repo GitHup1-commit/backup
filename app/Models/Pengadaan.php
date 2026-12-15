@@ -63,6 +63,7 @@ class Pengadaan extends Model
 
     // Relasi ke pengajuan surat.
     
+    /** Relasi BelongsTo: permohonan asal (satu PengajuanSurat). */
     public function pengajuan(): BelongsTo
     {
         return $this->belongsTo(

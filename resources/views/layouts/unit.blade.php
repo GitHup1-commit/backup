@@ -14,7 +14,7 @@
     $menuSidebar ??= [
         ['kunci' => 'dashboard',  'label' => 'Dashboard',  'rute' => 'unit.dashboard',
          'ikon'  => 'M3.75 15.75a8.25 8.25 0 1116.5 0M12 15.75l3-4.5'],
-        ['kunci' => 'permohonan', 'label' => 'Permohonan', 'rute' => 'unit.permohonan.index',
+        ['kunci' => 'permohonan', 'label' => 'Permohonan', 'rute' => 'unit.permohonan.create',
          'ikon'  => 'M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m3.75 9v6m3-3H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z'],
         ['kunci' => 'notifikasi', 'label' => 'Notifikasi', 'rute' => 'unit.notifikasi.index', 'badge' => 3,
          'ikon'  => 'M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0'],
@@ -91,19 +91,16 @@ $penggunaLogin = [
     $tanggalHariIni = \Illuminate\Support\Carbon::now()->locale('id')->translatedFormat('l, d M Y');
 @endphp
 
-<div class="latar-unit flex min-h-screen">
+<div class="latar-unit isolate flex min-h-screen">
 
     <!-- ===================== SIDEBAR NAVIGASI UTAMA (lebar tetap 259px, menempel di sisi kiri layar) ===================== -->
     <aside class="sidebar-unit sticky top-0 flex h-screen w-[259px] shrink-0 flex-col overflow-hidden rounded-r-[22px] text-white">
 
-        <!-- Hiasan garis gelombang tipis di latar sidebar (murni dekorasi) -->
-        <svg class="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 259 900" preserveAspectRatio="none" fill="none" aria-hidden="true">
-            <path d="M0 95 C60 100 180 100 259 80" stroke="white" stroke-opacity="0.12"/>
-            <path d="M0 330 C90 300 200 380 259 470 L259 330" stroke="white" stroke-opacity="0.08"/>
-            <path d="M0 520 C80 470 180 560 259 640" stroke="white" stroke-opacity="0.10"/>
-            <path d="M0 700 C70 640 160 700 259 790" stroke="white" stroke-opacity="0.07"/>
-            <path d="M-20 560 C60 600 80 780 140 900" stroke="white" stroke-opacity="0.05"/>
-        </svg>
+        <!-- Hiasan latar sidebar (desain Figma): motif toska di bagian bawah + garis lengkung tipis -->
+        <img src="{{ asset('images/dekorasi/sidebar-motif.svg') }}" alt="" aria-hidden="true"
+             class="pointer-events-none absolute bottom-[40px] left-0 -z-10 h-auto w-[259px] select-none">
+        <img src="{{ asset('images/dekorasi/sidebar-garis.svg') }}" alt="" aria-hidden="true"
+             class="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-fill">
 
         <!-- Bagian logo: lingkaran ikon centang + nama aplikasi + label modul -->
         <div class="relative flex items-center gap-3 px-[19px] pb-[15px] pt-[31px]">
@@ -187,11 +184,9 @@ $penggunaLogin = [
     <!-- ===================== AREA KONTEN UTAMA ===================== -->
     <div class="relative flex min-w-0 flex-1 flex-col px-6 pb-8 pt-6">
 
-        <!-- Hiasan gelombang tipis di pojok kanan atas halaman (murni dekorasi) -->
-        <svg class="pointer-events-none absolute right-0 top-0 h-[170px] w-[620px] max-w-full" viewBox="0 0 620 170" fill="none" aria-hidden="true">
-            <path d="M0 150 C180 150 300 50 420 40 C500 33 560 20 620 0" stroke="#c9e9ee" stroke-opacity="0.8"/>
-            <path d="M120 170 C260 150 380 80 470 70 C540 62 590 45 620 30" stroke="#d7eef2" stroke-opacity="0.8"/>
-        </svg>
+        <!-- Hiasan gelombang toska dengan garis putih di pojok kanan atas halaman (desain Figma) -->
+        <img src="{{ asset('images/dekorasi/gelombang-kanan-atas.svg') }}" alt="" aria-hidden="true"
+             class="pointer-events-none absolute right-0 top-0 -z-10 h-auto w-[700px] max-w-[55%] select-none">
 
         {{-- Halaman yang punya header sendiri (mis. Notifikasi) mengisi section header_halaman; selainnya memakai header standar di bawah --}}
         @hasSection('header_halaman')

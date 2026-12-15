@@ -143,7 +143,22 @@ class PenggunaController extends Controller
             ]);
         }
 
+        // Akun yang sudah tercatat dalam proses pengadaan tidak dihapus agar riwayat tetap utuh; cukup dinonaktifkan
+        $terpakai = \App\Models\PengajuanSurat::where('Id_user_pemohon', $user->Id_user)->exists()
+            || \App\Models\RiwayatApproval::where('Id_user_approver', $user->Id_user)->orWhere('Id_user_uploader', $user->Id_user)->exists()
+            || \App\Models\Pengadaan::where('Id_PPK_assigned', $user->Id_user)->exists()
+            || \App\Models\PenugasanPP::where('Id_user_pp', $user->Id_user)->exists()
+            || \App\Models\PenugasanPPK::where('Id_user_ppk', $user->Id_user)->exists()
+            || \App\Models\PenerimaanBarang::where('Id_user_perlengkapan', $user->Id_user)->exists()
+            || \App\Models\Pembayaran::where('Id_user_keuangan', $user->Id_user)->exists();
+        if ($terpakai) {
+            return back()->withErrors([
+                'pengguna' => 'Pengguna ini sudah tercatat dalam proses pengadaan sehingga tidak dapat dihapus. Ubah statusnya menjadi Nonaktif.',
+            ]);
+        }
+
         $user->delete();
+        \App\Support\Alur::log('Admin', 'Hapus Data', "Pengguna {$user->Email_user} dihapus oleh Super Admin.");
 
         return redirect()
             ->route('admin.pengguna.index')

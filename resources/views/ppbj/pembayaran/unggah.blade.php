@@ -49,7 +49,7 @@
         Action: route('ppbj.pembayaran.kirim', $pembayaran['id']); "Simpan Dokumen" (aksi=unggah) menyimpan berkas, Konfirmasi modal mengirim untuk persetujuan.
         Form multipart membungkus zona unggah dan modal "Kirim Untuk Persetujuan". Field: pembayaran_id, dokumen_pembayaran (file pdf/xlsx/jpg maks 10 MB).
     --}}
-    <form method="POST" action="{{ route('ppbj.pembayaran.kirim', $pembayaran['id']) }}" enctype="multipart/form-data">
+    <form data-konfirmasi="Dokumen pembayaran termin {{ $pembayaran['termin'] ?? '' }} paket {{ $pembayaran['nomor_pengadaan'] ?? '' }} akan dikirim ke Wadir 2 dan PPK untuk persetujuan." method="POST" action="{{ route('ppbj.pembayaran.kirim', $pembayaran['id']) }}" enctype="multipart/form-data">
         @csrf
         <input type="hidden" name="pembayaran_id" value="{{ $pembayaran['id'] }}">
 

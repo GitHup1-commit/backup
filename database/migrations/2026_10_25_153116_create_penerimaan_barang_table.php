@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** Jalankan migrasi: create penerimaan barang table. */
     public function up(): void
     {
         Schema::create('penerimaan_barang', function (Blueprint $table) {
@@ -29,6 +30,7 @@ return new class extends Migration
         });
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "create penerimaan barang table". */
     public function down(): void
     {
         Schema::dropIfExists('penerimaan_barang');

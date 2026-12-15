@@ -130,20 +130,58 @@
                 <p class="mt-2 text-[11px] leading-4 text-gray-500">Jenis pengadaan: <span class="font-semibold text-gray-700">{{ $pengadaan['jenis'] }}</span> (ditetapkan saat pembentukan paket).</p>
             </div>
 
-            <!-- Penugasan (FR-17): PPK penanggung jawab wajib; PP hanya bila routing "Direviu PP" (Rp50-200 jt) -->
+            <!-- Penugasan (FR-17): Penanggung jawab reviu sesuai nilai paket (Pengadaan Langsung / PP / PPK) + PPK penyetuju akhir -->
+            @php
+                $tipeSesuai = ['Langsung' => 'langsung', 'PP' => 'pp', 'PPK' => 'ppk'][$pengadaan['routing']] ?? 'ppk';
+                $pjTerpilih = old('penanggung_jawab', $pengadaan['penanggung']);
+                $keteranganTipe = ['langsung' => '< Rp50 juta', 'pp' => 'Rp50 – 200 juta', 'ppk' => '> Rp200 juta'];
+            @endphp
             <div>
-                <label for="id_ppk" class="mb-2 block text-[12px] font-medium leading-4 text-gray-800">PPK Penanggung Jawab *</label>
+                <label for="penanggung_jawab" class="mb-2 block text-[12px] font-medium leading-4 text-gray-800">Penanggung Jawab *</label>
                 @if ($hanyaBaca)
-                    <input id="id_ppk" type="text" readonly value="{{ $pengadaan['ppk'] }}" class="{{ $kelasIsian }}">
+                    <input id="penanggung_jawab" type="text" readonly value="{{ $pengadaan['penanggung_label'] }}" class="{{ $kelasIsian }}">
                 @else
-                    <select id="id_ppk" name="id_ppk" required class="{{ $kelasIsian }} appearance-none pr-9">
-                        <option value="" disabled @selected(! $pengadaan['ppk_id'])>Pilih PPK</option>
-                        @foreach ($pengadaan['opsi_ppk'] as $opsi)
-                            <option value="{{ $opsi['value'] }}" @selected((int) old('id_ppk', $pengadaan['ppk_id']) === $opsi['value'])>{{ $opsi['label'] }}</option>
-                        @endforeach
+                    <select id="penanggung_jawab" name="penanggung_jawab" required data-penanggung class="{{ $kelasIsian }} appearance-none pr-9">
+                        <option value="" disabled @selected($pjTerpilih === '')>Pilih penanggung jawab</option>
+                        <optgroup label="Pengadaan Langsung ({{ $keteranganTipe['langsung'] }})">
+                            <option value="langsung" @selected($pjTerpilih === 'langsung') @disabled($tipeSesuai !== 'langsung')>Pengadaan Langsung — PPBJ{{ $tipeSesuai !== 'langsung' ? ' (tidak sesuai nilai paket)' : '' }}</option>
+                        </optgroup>
+                        <optgroup label="PP — Pejabat Pengadaan ({{ $keteranganTipe['pp'] }})">
+                            @forelse ($pengadaan['opsi_pp'] as $opsi)
+                                <option value="pp:{{ $opsi['value'] }}" @selected($pjTerpilih === 'pp:' . $opsi['value']) @disabled($tipeSesuai !== 'pp')>PP — {{ $opsi['label'] }}{{ $tipeSesuai !== 'pp' ? ' (tidak sesuai nilai paket)' : '' }}</option>
+                            @empty
+                                <option disabled>Belum ada akun PP</option>
+                            @endforelse
+                        </optgroup>
+                        <optgroup label="PPK — Pejabat Pembuat Komitmen ({{ $keteranganTipe['ppk'] }})">
+                            @foreach ($pengadaan['opsi_ppk'] as $opsi)
+                                <option value="ppk:{{ $opsi['value'] }}" @selected($pjTerpilih === 'ppk:' . $opsi['value']) @disabled($tipeSesuai !== 'ppk')>PPK — {{ $opsi['label'] }}{{ $tipeSesuai !== 'ppk' ? ' (tidak sesuai nilai paket)' : '' }}</option>
+                            @endforeach
+                        </optgroup>
                     </select>
+                    <p class="mt-2 text-[11px] leading-4 text-gray-500">Nilai paket {{ $pengadaan['pagu'] }} → <span class="font-semibold text-gray-700">{{ \App\Support\MetodePengadaan::labelRouting($pengadaan['routing']) }}</span>. Pilihan lain dinonaktifkan agar sesuai aturan percabangan nominal.</p>
+                    @error('penanggung_jawab') <p class="mt-2 text-[12px] text-red-600">{{ $message }}</p> @enderror
                 @endif
             </div>
+
+            <!-- Khusus jalur PP (Rp50-200 jt): setelah direviu PP, paket direviu ulang oleh PPK yang dipilih di sini -->
+            @if ($tipeSesuai === 'pp')
+                <div>
+                    <label for="id_ppk" class="mb-2 block text-[12px] font-medium leading-4 text-gray-800">Penanggung Jawab Akhir (PPK) *</label>
+                    @if ($hanyaBaca)
+                        <input id="id_ppk" type="text" readonly value="{{ $pengadaan['ppk'] }}" class="{{ $kelasIsian }}">
+                    @else
+                        <select id="id_ppk" name="id_ppk" required class="{{ $kelasIsian }} appearance-none pr-9">
+                            <option value="" disabled @selected(! $pengadaan['ppk_id'])>Pilih PPK</option>
+                            @foreach ($pengadaan['opsi_ppk'] as $opsi)
+                                <option value="{{ $opsi['value'] }}" @selected((int) old('id_ppk', $pengadaan['ppk_id']) === $opsi['value'])>{{ $opsi['label'] }}</option>
+                            @endforeach
+                        </select>
+                        <p class="mt-2 text-[11px] leading-4 text-gray-500">Muncul khusus jalur PP: setelah direviu PP, paket dikonfirmasi PPK ini.</p>
+                        @error('id_ppk') <p class="mt-2 text-[12px] text-red-600">{{ $message }}</p> @enderror
+                    @endif
+                </div>
+            @endif
 
             <div>
                 <label for="vendor" class="mb-2 block text-[12px] font-medium leading-4 text-gray-800">Vendor *</label>
@@ -158,18 +196,18 @@
         </div>
     </section>
 
-    <!-- Indikator routing reviu (otomatis dari nilai pengadaan; PP ditunjuk otomatis oleh sistem) -->
+    <!-- Indikator routing reviu (otomatis dari nilai pengadaan) -->
     @php
         $pesanRouting = [
             'Langsung' => 'Nilai pengadaan di bawah Rp50.000.000: diproses langsung tanpa reviu PP/PPK.',
-            'PP' => 'Nilai pengadaan Rp50.000.000 s.d. Rp200.000.000: paket wajib direviu PP. PP ditunjuk otomatis oleh sistem.',
+            'PP' => 'Nilai pengadaan Rp50.000.000 s.d. Rp200.000.000: paket direviu PP, lalu dikonfirmasi PPK penanggung jawab akhir.',
             'PPK' => 'Nilai pengadaan lebih dari Rp200.000.000: paket wajib direviu PPK.',
         ];
     @endphp
     <div id="indikator-routing"
          class="mt-4 flex items-start gap-2 rounded-lg bg-[#eef5ff] px-4 py-3 text-[13px] text-[#1d4ed8]">
         <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6.5v.01"/></svg>
-        <span id="teks-routing">{{ $pesanRouting[$pengadaan['routing']] }}@if ($pengadaan['pp_nama'] && $pengadaan['routing'] === 'PP') (PP: {{ $pengadaan['pp_nama'] }})@endif</span>
+        <span id="teks-routing">{{ $pesanRouting[$pengadaan['routing']] }}</span>
     </div>
     @error('id_pp') <p class="mt-2 text-[12px] text-red-600">{{ $message }}</p> @enderror
 
@@ -177,8 +215,8 @@
     @unless ($hanyaBaca)
         <div class="mt-4 flex justify-end gap-3">
             <a href="{{ route('ppbj.dashboard') }}" class="flex h-10 items-center rounded-lg border border-gray-200 bg-white px-6 text-[13px] font-semibold text-gray-800 transition hover:bg-gray-50">Batal</a>
-            <button type="submit" name="aksi" value="simpan" formnovalidate class="h-10 rounded-lg border border-tosca-900 bg-white px-6 text-[13px] font-semibold text-tosca-900 transition hover:bg-[#eef5f6]">Simpan Draf</button>
-            <button type="submit" name="aksi" value="kirim" class="h-10 rounded-lg bg-tosca-900 px-6 text-[13px] font-semibold text-white transition hover:bg-tosca-800">Kirim untuk Review</button>
+            <button type="submit" name="aksi" value="simpan" formnovalidate data-konfirmasi="Perubahan paket disimpan sebagai draf. Paket belum dikirim ke mana pun." class="h-10 rounded-lg border border-tosca-900 bg-white px-6 text-[13px] font-semibold text-tosca-900 transition hover:bg-[#eef5f6]">Simpan Draf</button>
+            <button type="submit" name="aksi" value="kirim" data-konfirmasi="{{ match ($pengadaan['routing'] ?? '') { 'PPK' => 'Paket akan dikirim ke PPK untuk direviu (nilai di atas Rp200 juta).', 'PP' => 'Paket akan dikirim ke PP untuk direviu (nilai Rp50–200 juta), lalu dikonfirmasi PPK penanggung jawab akhir.', 'Langsung' => 'Paket di bawah Rp50 juta: tanpa reviu, langsung lanjut ke tahap Kontrak/SPK.', default => 'Paket akan dikirim untuk direviu.' } }} Paket tidak dapat diubah selama direviu." class="h-10 rounded-lg bg-tosca-900 px-6 text-[13px] font-semibold text-white transition hover:bg-tosca-800">Kirim untuk Review</button>
         </div>
     @endunless
 

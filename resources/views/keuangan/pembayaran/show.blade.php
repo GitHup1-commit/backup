@@ -33,7 +33,7 @@
         Field: pembayaran_id, tanggal_pembayaran, jumlah_dibayar, catatan, bukti_transfer[] (satu atau lebih file pdf/jpg maks 5 MB), pernyataan_dana (checkbox).
         Validasi ulang tipe dan ukuran berkas di server; tolak jika pernyataan_dana tidak dicentang.
     --}}
-    <form id="form-realisasi" method="POST" action="{{ route('keuangan.pembayaran.realisasi', $pembayaran['id']) }}" enctype="multipart/form-data">
+    <form id="form-realisasi" data-konfirmasi="Pembayaran {{ data_get($pembayaran, 'pengadaan.kode', '') }} akan dicatat LUNAS dan bukti transfer dikirim ke PPBJ serta pemohon. Data realisasi tidak dapat diubah setelah disimpan." method="POST" action="{{ route('keuangan.pembayaran.realisasi', $pembayaran['id']) }}" enctype="multipart/form-data">
         @csrf
         <input type="hidden" name="pembayaran_id" value="{{ $pembayaran['id'] }}">
 

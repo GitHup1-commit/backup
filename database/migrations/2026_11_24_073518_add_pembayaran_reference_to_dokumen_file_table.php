@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** Jalankan migrasi: add pembayaran reference to dokumen file table. */
     public function up(): void
     {
         Schema::table('dokumen_file', function (Blueprint $table) {
@@ -18,6 +19,7 @@ return new class extends Migration
         });
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "add pembayaran reference to dokumen file table". */
     public function down(): void
     {
         Schema::table('dokumen_file', function (Blueprint $table) {

@@ -130,7 +130,11 @@
             <!-- Catatan revisi terakhir dari PPK -->
             <div class="rounded-lg border border-gray-200 bg-[#f3f5f7] px-3 py-2.5 text-[13px] leading-[19px] text-gray-500">{{ $pengadaan['catatan'] }}</div>
 
-            @if ($status != 'selesai')
+            @error('catatan_perbaikan')
+                <p class="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-red-700">{{ $message }}</p>
+            @enderror
+
+            @if ($pengadaan['bisa_aksi'])
                 {{--
                     Tombol hanya MEMBUKA modal (pengiriman lewat form POST di dalam modal, lihat bagian bawah halaman):
                     "Kembalikan Untuk Perbaikan" -> modal Catatan Perbaikan, "Konfirmasi Review" -> modal Konfirmasi Review.
@@ -139,6 +143,9 @@
                         class="mt-[22px] h-[42px] w-full rounded-lg border-2 border-tosca-900 bg-white text-[14px] font-semibold text-brand-800 transition hover:bg-[#eef5f6]">Kembalikan Untuk Perbaikan</button>
                 <button type="button" data-buka-modal="modal-konfirmasi-review"
                         class="mt-3 h-[42px] w-full rounded-lg bg-tosca-900 text-[14px] font-semibold text-white transition hover:bg-tosca-800">Konfirmasi Review</button>
+            @elseif ($status === 'tinjauan')
+                <!-- Paket masih di tahap sebelumnya (mis. sedang direviu PP): tombol aksi PPK belum tersedia -->
+                <p class="mt-[22px] rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[13px] leading-[19px] text-amber-800">Paket ini masih dalam reviu tahap sebelumnya ({{ $pengadaan['posisi'] ?? 'belum sampai di PPK' }}). Tombol konfirmasi akan tersedia setelah paket diteruskan kepada Anda.</p>
             @endif
         </section>
     </div>

@@ -22,6 +22,7 @@ class DashboardController extends Controller
 {
     use DaftarAdmin, TampilTahapTracking;
 
+    /** Dashboard Super Admin: kartu ringkasan per kelompok status dan tabel seluruh permohonan. */
     public function index(Request $request)
     {
         // Kelompok status untuk kartu ringkasan (tidak saling tumpang tindih) dan filter tabel
@@ -164,6 +165,7 @@ class DashboardController extends Controller
     }
 
     
+/** Detail Tracking satu permohonan untuk Super Admin (memakai tampilan Tracking PPK + tombol pembatalan). */
 public function show(int $id)
     {
         $pengajuan = DataTracking::cari($id, request("paket"));
@@ -218,6 +220,7 @@ public function show(int $id)
         return redirect()->route('admin.dashboard.show', $id)->with('success', "Pengajuan {$pengajuan->No_surat} berhasil dibatalkan.");
     }
 
+    /** Detail satu tahap Alur Perjalanan Pengadaan untuk Super Admin (logika di trait TampilTahapTracking). */
     public function tahap(int $id, int $nomor)
     {
         return $this->tampilTahap(

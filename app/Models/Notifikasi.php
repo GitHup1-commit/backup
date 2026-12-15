@@ -27,6 +27,7 @@ class Notifikasi extends Model
         'Dibaca_pada' => 'datetime',
     ];
 
+    /** Relasi BelongsTo: pengguna penerima (satu User). */
     public function penerima(): BelongsTo
     {
         return $this->belongsTo(
@@ -36,6 +37,7 @@ class Notifikasi extends Model
         );
     }
 
+    /** Relasi BelongsTo: permohonan asal (satu PengajuanSurat). */
     public function pengajuan(): BelongsTo
     {
         return $this->belongsTo(
@@ -45,6 +47,7 @@ class Notifikasi extends Model
         );
     }
 
+    /** Relasi BelongsTo: paket pengadaan (satu Pengadaan). */
     public function pengadaan(): BelongsTo
     {
         return $this->belongsTo(

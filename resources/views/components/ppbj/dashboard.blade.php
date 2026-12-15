@@ -13,7 +13,7 @@
       total, paginasi, filter : angka pil "Total", data paginasi, dan nilai pencarian/filter aktif
       urlHalaman : alamat form pencarian + filter (GET); ruteDetail: nama route tombol Detail (menerima id baris)
 --}}
-@props(['ringkasan', 'judulTabel', 'kolom', 'baris', 'pilStatus', 'pilJenis' => [], 'total', 'paginasi', 'filter', 'urlHalaman', 'ruteDetail', 'opsiFilter' => null, 'labelAksi' => 'Detail', 'satuan' => 'paket pengadaan', 'labelTotal' => 'Permohonan'])
+@props(['ringkasan', 'judulTabel', 'kolom', 'baris', 'pilStatus', 'pilJenis' => [], 'total', 'paginasi', 'filter', 'urlHalaman', 'ruteDetail', 'opsiFilter' => null, 'labelAksi' => 'Detail', 'satuan' => 'paket pengadaan', 'labelTotal' => 'Permohonan', 'jenisPil' => null])
 
 @php
     // Jumlah kolom grid kartu mengikuti jumlah kartu (3, 4, atau 5)
@@ -80,21 +80,22 @@
 
     <!-- Tabel (dibungkus agar bisa di-scroll horizontal di layar sempit) -->
     <div class="overflow-x-auto">
-        <table class="w-full min-w-[1000px] table-fixed text-left">
+        <table class="tabel-simpatik w-full min-w-[1000px] table-fixed text-left">
             <colgroup>
                 @foreach ($kolom as $k)
                     <col @class([$k['lebar'] ?? null])>
                 @endforeach
-                <col class="w-[95px]">
+                <!-- Lebar kolom Aksi mengikuti panjang label tombol agar tombol tidak menempel ke tepi tabel -->
+                <col style="width: {{ max(105, mb_strlen($labelAksi) * 8 + 44) }}px">
             </colgroup>
 
             <!-- Kepala tabel: latar tosca gelap dengan teks putih (judul kolom dikirim backend lewat $kolom) -->
             <thead class="bg-tosca-900 text-[14px] font-semibold text-white">
                 <tr class="h-[53px]">
                     @foreach ($kolom as $k)
-                        <th class="{{ $loop->first ? 'pl-5' : '' }} font-semibold {{ ($k['huruf'] ?? true) ? 'uppercase' : '' }}">{{ $k['label'] }}</th>
+                        <th class="{{ $loop->first ? 'pl-5' : '' }} pr-3 font-semibold leading-[18px] {{ ($k['huruf'] ?? true) ? 'uppercase' : '' }}">{{ $k['label'] }}</th>
                     @endforeach
-                    <th class="font-semibold uppercase">Aksi</th>
+                    <th class="pr-5 text-center font-semibold uppercase">Aksi</th>
                 </tr>
             </thead>
 
@@ -130,8 +131,8 @@
                                     @break
                                 @case('status')
                                     {{-- Pil status; warna dan teks dari peta $pilStatus --}}
-                                    @php [$labelStatus, $kelasStatus] = $pilStatus[$nilai] ?? [strtoupper($nilai), 'bg-[#f1f2f6] text-gray-500']; @endphp
-                                    <td><span class="inline-flex h-[25px] w-[100px] items-center justify-center rounded-lg text-[12px] font-bold {{ $kelasStatus }}">{{ $labelStatus }}</span></td>
+                                    @php [$labelStatus, $kelasStatus] = ($jenisPil ? \App\Support\LabelStatus::baris($jenisPil, $b['id']) : null) ?? $pilStatus[$nilai] ?? [strtoupper($nilai), 'bg-[#f1f2f6] text-gray-500']; @endphp
+                                    <td><span class="inline-flex h-[25px] min-w-[100px] whitespace-nowrap px-2.5 items-center justify-center rounded-lg text-[12px] font-bold {{ $kelasStatus }}">{{ $labelStatus }}</span></td>
                                     @break
                                 @case('posisi')
                                     {{-- Posisi proses saat ini (mis. "Review di PP"), titik warna menandakan pihak yang memegang --}}
@@ -155,7 +156,7 @@
                         @endforeach
 
                         <!-- Kolom Aksi: tombol "Detail" menuju halaman detail (tampilan menyesuaikan status) -->
-                        <td>
+                        <td class="pr-5 text-center">
                             <a href="{{ route($ruteDetail, $b['id']) }}"
                                class="inline-flex h-[34px] min-w-[75px] items-center justify-center whitespace-nowrap rounded-md bg-tosca-900 px-3 text-[14px] font-semibold text-white transition hover:bg-tosca-800">{{ $labelAksi }}</a>
                         </td>

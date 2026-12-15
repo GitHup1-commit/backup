@@ -47,6 +47,7 @@ class DataPengadaan
             ]);
     }
 
+    /** Status ringkas paket dari sudut pandang PP atau PPK (diproses bila giliran mereka, tinjauan bila menunggu pihak lain). */
     public static function status(Pengadaan $p, string $peran): string
     {
         return match ($p->Status_pengadaan) {
@@ -88,7 +89,7 @@ class DataPengadaan
             ->first();
 
         $lampiran = $p->dokumen
-            ->whereIn('Kategori_dokumen', ['Dokumen Resmi', 'Surat Kontrak', 'SPK', 'Surat Pesanan', 'Kwitansi'])
+            ->whereIn('Kategori_dokumen', array_merge(['Dokumen Resmi'], \App\Models\Referensi::semuaNilai('Jenis Dokumen Kontrak')))
             ->concat($p->pengajuan?->dokumen?->whereIn('Kategori_dokumen', ['RAB', 'KAK', 'Spesifikasi']) ?? collect())
             ->map(fn (DokumenFile $d) => Format::berkas($d))
             ->values()
@@ -119,6 +120,7 @@ class DataPengadaan
         ];
     }
 
+    /** Catatan reviu terbaru pada tahapan tertentu (Review PP / Review PPK). */
     private static function catatanTerakhir(Pengadaan $p, string $tahapan): ?RiwayatApproval
     {
         return RiwayatApproval::where('Id_pengadaan', $p->Id_pengadaan)

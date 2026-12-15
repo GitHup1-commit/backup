@@ -11,6 +11,7 @@ use Illuminate\Validation\Rule;
 /** Master referensi pengadaan (FR-05): jenis anggaran, jenis pengadaan, metode pengadaan. */
 class ReferensiController extends Controller
 {
+    /** Tambah pilihan dropdown baru pada Master Data Referensi. */
     public function store(Request $request)
     {
         $data = $this->validasi($request);
@@ -20,6 +21,7 @@ class ReferensiController extends Controller
         return redirect()->route('admin.referensi.index')->with('success', 'Referensi berhasil ditambahkan.');
     }
 
+    /** Ubah kategori, nilai, atau status aktif satu pilihan Referensi. */
     public function update(Request $request, int $id)
     {
         $ref = Referensi::findOrFail($id);
@@ -30,6 +32,7 @@ class ReferensiController extends Controller
         return redirect()->route('admin.referensi.index')->with('success', 'Referensi berhasil diperbarui.');
     }
 
+    /** Hapus satu pilihan Referensi dan catat ke log aktivitas. */
     public function destroy(int $id)
     {
         $ref = Referensi::findOrFail($id);
@@ -39,6 +42,7 @@ class ReferensiController extends Controller
         return redirect()->route('admin.referensi.index')->with('success', 'Referensi berhasil dihapus.');
     }
 
+    /** Aturan validasi formulir Referensi (kategori terdaftar, nilai unik per kategori). */
     private function validasi(Request $request, ?Referensi $ref = null): array
     {
         return $request->validate([

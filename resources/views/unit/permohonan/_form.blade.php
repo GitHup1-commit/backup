@@ -112,7 +112,10 @@
 </div>
 
 
-        <!-- Baris 3: tujuan dan alasan kebutuhan (area teks, lebar penuh) -->
+        </div>
+
+        <!-- Baris 3: dua kolom sejajar (Tujuan & alasan kebutuhan, Dokumen spesifikasi) -->
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
         <div>
             <label for="alasan_kebutuhan" class="{{ $kelasLabel }}">Tujuan &amp; Alasan Kebutuhan Pengadaan *</label>
             <textarea id="alasan_kebutuhan" name="alasan_kebutuhan" rows="4" required placeholder="Jelaskan urgensi, deskripsi singkat, dan perkiraan manfaat dari pengadaan ini..."
@@ -147,14 +150,13 @@
             @endif
 
         </div>
+        </div>
 
-
-
-        <!-- Baris tombol aksi di kanan bawah: Simpan Draf (outline) dan Kirim Permohonan (tosca gelap) -->
+        <!-- Baris tombol aksi di ujung kanan bawah form (di luar grid dua kolom): Simpan Draf (outline) dan Kirim Permohonan (tosca gelap) -->
         <div class="flex justify-end gap-3 !pt-[14px]">
-            <button type="submit" name="aksi" value="draf"
+            <button type="submit" name="aksi" value="draf" data-konfirmasi="Permohonan disimpan sebagai draf dan belum dikirim. Anda dapat melanjutkannya nanti."
                     class="h-[41px] rounded-lg border border-gray-200 bg-white px-6 text-[14px] font-semibold text-gray-500 transition hover:bg-gray-50">Simpan Draf</button>
-            <button type="submit" name="aksi" value="kirim"
+            <button type="submit" name="aksi" value="kirim" data-konfirmasi="Permohonan akan dikirim ke Wadir 2 dan PPK untuk persetujuan awal. Setelah dikirim, permohonan tidak dapat diubah kecuali dikembalikan untuk revisi."
                     class="h-[41px] rounded-lg bg-tosca-900 px-6 text-[14px] font-semibold text-white transition hover:bg-tosca-800">Kirim Permohonan</button>
         </div>
     </form>

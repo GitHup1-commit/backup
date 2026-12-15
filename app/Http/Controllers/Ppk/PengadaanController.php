@@ -21,6 +21,7 @@ class PengadaanController extends DashboardPp
 
     protected string $view = 'ppk.pengadaan.index';
 
+    /** Detail paket yang direviu PPK; tombol aksi hanya tampil saat paket berstatus Review PPK. */
     public function show(int $id)
     {
         $pengadaan = DataPengadaan::cari($id, 'ppk');
@@ -93,6 +94,7 @@ class PengadaanController extends DashboardPp
         return redirect()->route('ppk.pengadaan.index')->with('success', "Review paket {$p->kode()} dikonfirmasi.");
     }
 
+    /** Kunci paket dan pastikan paket berstatus Review PPK serta ditugaskan ke PPK yang login; selain itu ditolak dengan pesan posisi paket. */
     private function paketGiliranSaya(int $id): Pengadaan
     {
         $p = Alur::kunciPaket($id);
@@ -102,7 +104,8 @@ class PengadaanController extends DashboardPp
         abort_unless($admin || $p->penugasanPPK?->Id_user_ppk === Auth::id(), 403, 'Paket ini tidak ditugaskan kepada Anda.');
 
         if ($p->Status_pengadaan !== Alur::P_REVIEW_PPK) {
-            throw ValidationException::withMessages(['catatan_perbaikan' => 'Paket ini tidak sedang dalam tahap review PPK.']);
+            $posisi = Alur::posisiPaket($p);
+            throw ValidationException::withMessages(['catatan_perbaikan' => "Paket ini tidak sedang menunggu konfirmasi PPK (posisi saat ini: {$posisi}). Muat ulang halaman untuk melihat status terbaru."]);
         }
 
         return $p;

@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** Jalankan migrasi: add vendor and schedule fields to pengadaan table. */
     public function up(): void
     {
         Schema::table('pengadaan', function (Blueprint $table) {
@@ -17,6 +18,7 @@ return new class extends Migration
         });
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "add vendor and schedule fields to pengadaan table". */
     public function down(): void
     {
         Schema::table('pengadaan', function (Blueprint $table) {

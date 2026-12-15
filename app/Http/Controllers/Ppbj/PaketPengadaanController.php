@@ -26,6 +26,35 @@ class PaketPengadaanController extends Controller
         return redirect()->route('ppbj.pengadaan.index');
     }
 
+    /**
+     * Tandai MAK tidak dipakai (anggaran sudah cukup dipaketkan di MAK lain) atau pakai kembali.
+     * MAK yang ditandai tidak menghalangi permohonan berstatus Selesai.
+     */
+    public function tandaiTidakDipakai(Request $request, int $id)
+    {
+        $alokasi = AlokasiMak::with('pengajuan')->findOrFail($id);
+        abort_unless($alokasi->pengajuan?->Status_surat === Alur::DIPROSES_PPBJ, 403);
+        $pakaiKembali = $request->boolean('pakai_kembali');
+
+        if (! $pakaiKembali) {
+            $request->validate(['catatan_alokasi' => ['required', 'string', 'max:500']], [], ['catatan_alokasi' => 'alasan']);
+            if ($alokasi->pengadaan()->where('Status_pengadaan', '<>', Alur::P_DIBATALKAN)->exists()) {
+                return back()->withErrors(['catatan_alokasi' => 'MAK ini sudah memiliki paket sehingga tidak dapat ditandai tidak dipakai.']);
+            }
+        }
+
+        $alokasi->update([
+            'Status_alokasi' => $pakaiKembali ? null : AlokasiMak::TIDAK_DIPAKAI,
+            'Catatan_alokasi' => $pakaiKembali ? null : $request->input('catatan_alokasi'),
+        ]);
+        $kode = $alokasi->mak?->Kode_MAK ?? $alokasi->Id_alokasi;
+        Alur::log('PPBJ', $pakaiKembali ? 'MAK Dipakai Kembali' : 'MAK Tidak Dipakai', "MAK {$kode} pada permohonan {$alokasi->pengajuan->No_surat} "
+            . ($pakaiKembali ? 'dipakai kembali.' : 'ditandai tidak dipakai: ' . $request->input('catatan_alokasi')), $alokasi->Id_pengajuan);
+        Alur::periksaPengajuanSelesai($alokasi->pengajuan->fresh());
+
+        return redirect()->route('ppbj.pengadaan.index')->with('success', $pakaiKembali ? "MAK {$kode} dipakai kembali." : "MAK {$kode} ditandai tidak dipakai.");
+    }
+
     /** Data daftar alokasi MAK + paket untuk Dashboard PPBJ */
     public static function data(): array
     {
@@ -56,6 +85,8 @@ class PaketPengadaanController extends Controller
                     'total_paket_permohonan' => $terpakaiPermohonan,
                     'sisa_anggaran' => $nilaiPermohonan - $terpakaiPermohonan,
                     'jumlah_mak' => $item->pengajuan->alokasiMak()->count(),
+                    'tidak_dipakai' => $item->tidakDipakai(),
+                    'catatan_alokasi' => $item->Catatan_alokasi,
                     'paket' => $item->pengadaan->sortBy('Id_pengadaan')->map(fn (Pengadaan $p) => [
                         'id' => $p->Id_pengadaan,
                         'kode' => $p->kode(),
@@ -113,6 +144,9 @@ class PaketPengadaanController extends Controller
 
         $dibuat = DB::transaction(function () use ($id, $baris) {
             $alokasi = AlokasiMak::with(['pengajuan', 'pengadaan'])->where('Id_alokasi', $id)->lockForUpdate()->firstOrFail();
+            if ($alokasi->tidakDipakai()) {
+                throw ValidationException::withMessages(['paket' => 'MAK ini ditandai tidak dipakai. Klik "Pakai Kembali" sebelum membuat paket.']);
+            }
 
             if ($alokasi->pengajuan->Status_surat !== Alur::DIPROSES_PPBJ) {
                 throw ValidationException::withMessages(['paket' => 'Permohonan untuk alokasi ini tidak sedang diproses PPBJ.']);
@@ -164,6 +198,9 @@ class PaketPengadaanController extends Controller
 
         $paket = DB::transaction(function () use ($data, $nominal) {
             $alokasi = AlokasiMak::with(['pengajuan', 'pengadaan'])->where('Id_alokasi', $data['id_alokasi'])->lockForUpdate()->firstOrFail();
+            if ($alokasi->tidakDipakai()) {
+                throw ValidationException::withMessages(['nominal' => 'MAK ini ditandai tidak dipakai. Klik "Pakai Kembali" sebelum membuat paket.']);
+            }
 
             if ($alokasi->pengajuan->Status_surat !== Alur::DIPROSES_PPBJ) {
                 throw ValidationException::withMessages(['nominal' => 'Permohonan untuk alokasi ini tidak sedang diproses PPBJ.']);

@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** Jalankan migrasi: align users and roles with erd. */
     public function up(): void
     {
         Schema::table('roles', function (Blueprint $table) {
@@ -34,6 +35,7 @@ return new class extends Migration
         });
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "align users and roles with erd". */
     public function down(): void
     {
         Schema::table('users', function (Blueprint $table) {

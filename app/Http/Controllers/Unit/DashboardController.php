@@ -18,6 +18,7 @@ class DashboardController extends Controller
         'ditolak',
     ];
 
+    /** Dashboard User Unit: kartu ringkasan dan daftar permohonan milik pengguna dengan pencarian dan filter status. */
     public function index(Request $request)
     {
         $q = trim((string) $request->query('q', ''));

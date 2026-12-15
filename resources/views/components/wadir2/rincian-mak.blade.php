@@ -8,7 +8,7 @@
 <div class="mt-[14px]">
     <p class="mb-[6px] text-[12px] font-semibold text-gray-800">Split MAK ({{ count($alokasi) }} MAK)</p>
     <div class="overflow-hidden rounded-lg border border-[#e5e7eb]">
-        <table class="w-full text-left text-[13px]">
+        <table class="tabel-simpatik w-full text-left text-[13px]">
             <thead class="bg-[#064f5e] text-[12px] font-bold uppercase text-[#f9fafb]">
                 <tr>
                     <th class="w-8 px-3 py-2.5">No</th>

@@ -31,6 +31,7 @@ class PengajuanSurat extends Model
         'Versi_pengajuan' => 'integer',
     ];
 
+    /** Relasi BelongsTo: pengguna yang mengajukan (satu User). */
     public function pemohon(): BelongsTo
     {
         return $this->belongsTo(
@@ -40,6 +41,7 @@ class PengajuanSurat extends Model
         );
     }
 
+    /** Relasi HasMany: dokumen/lampiran (banyak DokumenFile). */
     public function dokumen(): HasMany
     {
         return $this->hasMany(
@@ -49,6 +51,7 @@ class PengajuanSurat extends Model
         );
     }
 
+/** Relasi HasMany: paket pengadaan (banyak Pengadaan). */
 public function pengadaan(): HasMany
 {
     return $this->hasMany(

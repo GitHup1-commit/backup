@@ -9,6 +9,7 @@ use Illuminate\Database\Seeder;
 /** Data master awal: unit/fakultas dan Mata Anggaran Kegiatan (MAK). */
 class MasterDataSeeder extends Seeder
 {
+    /** Isi master data: unit/jurusan, MAK, dan pilihan Referensi bawaan. */
     public function run(): void
     {
         foreach ([

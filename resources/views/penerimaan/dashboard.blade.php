@@ -27,7 +27,7 @@
 <div class="xl:pr-4">
 
 <!-- ===================== GRID KARTU RINGKASAN (3 kolom: Menunggu Penerimaan, SPK Aktif, Penerimaan selesai) ===================== -->
-<section class="grid grid-cols-1 gap-4 md:grid-cols-3">
+<section class="grid grid-cols-1 gap-4 {{ \App\Support\Tata::gridKartu(count($ringkasan)) }}">
     @foreach ($ringkasan as $kartu)
         <x-kartu-statistik :jumlah="$kartu['jumlah']" :label="$kartu['label']" :status="$kartu['status'] ?? null" :url="$kartu['url'] ?? null" />
     @endforeach
@@ -84,13 +84,13 @@
 
     <!-- Tabel daftar penerimaan (dibungkus agar bisa di-scroll horizontal di layar sempit) -->
     <div class="overflow-x-auto">
-        <table class="w-full min-w-[960px] table-fixed text-left">
+        <table class="tabel-simpatik w-full min-w-[960px] table-fixed text-left">
             <!-- Lebar kolom tetap agar sejajar dengan mockup -->
             <colgroup>
                 <col class="w-[285px]">
                 <col class="w-[215px]">
                 <col>
-                <col class="w-[120px]">
+                <col class="w-[160px]">
                 <col class="w-[125px]">
                 <col class="w-[95px]">
             </colgroup>
@@ -110,7 +110,7 @@
             <tbody class="text-[14px]">
                 <!-- MULAI LOOP: Baris penerimaan dari database (satu iterasi = satu baris tabel) -->
                 @foreach ($penerimaan as $baris)
-                    @php [$labelStatus, $kelasStatus] = $pilStatus[$baris['status']] ?? $pilStatus['dijalankan']; @endphp
+                    @php [$labelStatus, $kelasStatus] = \App\Support\LabelStatus::baris('paket', $baris['id']) ?? $pilStatus[$baris['status']] ?? $pilStatus['dijalankan']; @endphp
                     <tr class="h-[59px] border-b border-gray-100">
 
                         <!-- Kolom 1: ikon dokumen, nomor surat (tebal), dan tanggal surat (kecil, abu-abu) -->

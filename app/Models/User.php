@@ -45,11 +45,13 @@ class User extends Authenticatable
         'remember_token',
     ];
 
+    /** Nama kolom kata sandi pada tabel users (bukan "password" bawaan Laravel). */
     public function getAuthPasswordName(): string
     {
         return 'Password';
     }
 
+    /** Konversi tipe kolom: kata sandi di-hash otomatis, preferensi notifikasi sebagai boolean. */
     protected function casts(): array
     {
         return [
@@ -110,6 +112,7 @@ class User extends Authenticatable
         $this->Password_diubah_pada = now();
     }
 
+    /** Relasi BelongsTo: role pengguna (satu Role). */
     public function role(): BelongsTo
     {
         return $this->belongsTo(
@@ -119,6 +122,7 @@ class User extends Authenticatable
         );
     }
 
+    /** Relasi BelongsTo: unit/jurusan pengguna (satu Unit). */
     public function unit(): BelongsTo
 {
     return $this->belongsTo(

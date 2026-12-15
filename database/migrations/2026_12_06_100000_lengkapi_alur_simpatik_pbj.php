@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Schema;
  */
 return new class extends Migration
 {
+    /** Jalankan migrasi: lengkapi alur simpatik pbj. */
     public function up(): void
     {
         Schema::table('notifikasi', function (Blueprint $table) {
@@ -117,6 +118,7 @@ return new class extends Migration
         }
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "lengkapi alur simpatik pbj". */
     public function down(): void
     {
         Schema::dropIfExists('referensi');

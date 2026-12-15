@@ -144,7 +144,7 @@
         </a>
 
         <form method="POST" action="{{ route('perencanaan.permohonan.keputusan', $permohonan['id']) }}" class="mt-3"
-              data-konfirmasi="Tetapkan MAK dan teruskan permohonan ke Wadir 2 & PPK untuk memo?">
+              data-konfirmasi="MAK untuk permohonan ini akan ditetapkan ({{ count($permohonan['alokasi'] ?? []) }} MAK) dan diteruskan ke Wadir 2 & PPK untuk penerbitan memo. MAK tidak dapat diubah setelah ditetapkan.">
             @csrf
             <input type="hidden" name="permohonan_id" value="{{ $permohonan['id'] }}">
             <button type="submit" @disabled(! $permohonan['alokasi_lengkap'])

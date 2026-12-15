@@ -5,7 +5,7 @@
     Props:
       judul            : nama pihak, contoh "Wadir 2"
       subjudul         : keterangan kecil di bawah nama
-      status           : menunggu | disetujui | ditolak | revisi  (menentukan warna kartu dan teks lencana)
+      status           : menunggu | diajukan | disetujui | ditolak | revisi  (menentukan warna kartu dan teks lencana)
       penanggungJawab  : nama penanggung jawab
       waktu            : teks tanggal & waktu, contoh "15 Februari 2026" atau "Belum disetujui"
 --}}
@@ -19,6 +19,7 @@
         'ditolak'   => ['label' => 'Ditolak',   'kartu' => 'border-[#f4dde0] to-[#fde3e6]', 'ikon' => 'bg-[#f9e2e6] text-[#d4515f]', 'lencana' => 'bg-[#fde1df] text-[#b4232c]', 'hiasan' => 'bg-[#fbd5da]'],
         'revisi'    => ['label' => 'Revisi',    'kartu' => 'border-[#e7e1f7] to-[#e9e3fd]', 'ikon' => 'bg-[#eadcfb] text-[#8b3fd1]', 'lencana' => 'bg-[#f1e4ff] text-[#6d28d9]', 'hiasan' => 'bg-[#ddd3fa]'],
         'menunggu'  => ['label' => 'Menunggu',  'kartu' => 'border-[#f4ead0] to-[#fdf0c9]', 'ikon' => 'bg-[#fdf0c8] text-[#e0a41a]', 'lencana' => 'bg-[#fdeec3] text-[#b97a05]', 'hiasan' => 'bg-[#fbe7a8]'],
+        'diajukan'  => ['label' => 'Diajukan',  'kartu' => 'border-[#d7e6f7] to-[#dceafc]', 'ikon' => 'bg-[#dceafc] text-[#2f6fc2]', 'lencana' => 'bg-[#dbeafe] text-[#1d4ed8]', 'hiasan' => 'bg-[#c7dcf7]'],
         'disetujui' => ['label' => 'Disetujui', 'kartu' => 'border-[#d6efe3] to-[#d8f3e7]', 'ikon' => 'bg-[#d9f5e6] text-[#22a263]', 'lencana' => 'bg-[#d3f5e3] text-[#1c8a52]', 'hiasan' => 'bg-[#bfeed6]'],
     ][$status] ?? null;
 

@@ -45,7 +45,7 @@ class DataProfil
             'unit_id' => $user?->Id_unit,
             'opsi_unit' => Unit::orderBy('Nama_unit')->get(['Id_unit', 'Nama_unit'])
                 ->map(fn ($u) => ['value' => $u->Id_unit, 'label' => $u->Nama_unit])->all(),
-            'institution' => config('app.instansi', 'Politeknik Negeri Jakarta'),
+            'institution' => config('simpatik.instansi'),
             'nip' => $user?->NIP ?: '-',
             'email' => $user?->Email_user ?? '-',
             'phone' => $telepon,

@@ -40,7 +40,7 @@
                 <h2 class="text-[16px] font-bold leading-6 text-brand-800">Paket Terbentuk</h2>
                 <span class="rounded-md border border-[#cdd9e3] bg-[#ebf3f9] px-3 py-0.5 text-[13px] text-gray-600">{{ count($alokasi['paket']) }} paket</span>
             </div>
-            <table class="w-full text-left text-[13px]">
+            <table class="tabel-simpatik w-full text-left text-[13px]">
                 <thead class="bg-[#064f5e] text-[12px] font-bold uppercase text-[#f9fafb]">
                     <tr><th class="px-5 py-3">Kode Paket</th><th class="px-3 py-3">Jenis</th><th class="px-3 py-3 text-right">Nominal</th><th class="px-3 py-3">Posisi</th><th class="px-5 py-3 text-right">Aksi</th></tr>
                 </thead>
@@ -55,7 +55,7 @@
                                 <div class="flex items-center justify-end gap-2">
                                     <a href="{{ route('ppbj.pengadaan.show', $p['id']) }}" class="inline-flex h-8 items-center rounded-md bg-tosca-900 px-3 text-[12px] font-semibold text-white hover:bg-tosca-800">Detail</a>
                                     @if ($p['bisa_hapus'])
-                                        <form method="POST" action="{{ route('ppbj.paket.destroy', $p['id']) }}" data-konfirmasi="Hapus paket draf {{ $p['kode'] }}?">
+                                        <form method="POST" action="{{ route('ppbj.paket.destroy', $p['id']) }}" data-konfirmasi="Paket draf {{ $p['kode'] }} ({{ $p['nilai'] }}) akan dihapus dan anggarannya kembali ke sisa permohonan.">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="inline-flex h-8 items-center rounded-md border border-[#f3c3c0] px-3 text-[12px] font-semibold text-[#b4232c] hover:bg-[#fde1df]">Hapus</button>
                                         </form>
@@ -72,7 +72,7 @@
 
         <!-- Form Split Paket: baris dinamis jenis + nominal -->
         @if ($bisaUbah && $alokasi['sisa_anggaran'] > 0)
-            <form id="form-split" method="POST" action="{{ route('ppbj.paket.split.simpan', $alokasi['id']) }}"
+            <form id="form-split" data-konfirmasi="Paket baru akan dibuat untuk MAK {{ $alokasi['mak'] }} (permohonan {{ $alokasi['nomor_surat'] }}) dan berstatus draf PPBJ." method="POST" action="{{ route('ppbj.paket.split.simpan', $alokasi['id']) }}"
                   class="rounded-2xl border border-gray-100 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
                 @csrf
                 <div class="flex items-center justify-between">
@@ -135,6 +135,31 @@
                 <p class="mt-3 rounded-lg bg-[#e6f6ee] px-3 py-2 text-[12px] text-[#15965b]">Anggaran permohonan sudah habis dipaketkan.</p>
             @endif
         </section>
+
+        {{-- MAK tidak dipakai: anggaran cukup dipaketkan di MAK lain, agar permohonan tetap bisa selesai --}}
+        @if (count($alokasi['paket']) === 0)
+            <section class="rounded-2xl border border-gray-100 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+                <h2 class="text-[15px] font-bold leading-6 text-brand-800">MAK Tidak Dipakai?</h2>
+                @if ($alokasi['tidak_dipakai'])
+                    <p class="mt-1 text-[12px] text-gray-600">MAK ini ditandai <strong>tidak dipakai</strong>{{ $alokasi['catatan_alokasi'] ? ': ' . $alokasi['catatan_alokasi'] : '' }}.</p>
+                    <form method="POST" action="{{ route('ppbj.paket.tidak-dipakai', $alokasi['id']) }}" class="mt-3"
+                          data-konfirmasi="MAK {{ $alokasi['mak'] }} akan dipakai kembali dan perlu dibuatkan paket. Lanjutkan?">
+                        @csrf
+                        <input type="hidden" name="pakai_kembali" value="1">
+                        <button class="h-9 w-full rounded-lg border border-tosca-900 text-[13px] font-semibold text-tosca-900 hover:bg-tosca-50">Pakai Kembali</button>
+                    </form>
+                @else
+                    <p class="mt-1 text-[12px] text-gray-500">Tandai bila seluruh anggaran sudah dipaketkan di MAK lain. Permohonan tetap bisa selesai tanpa paket di MAK ini.</p>
+                    <form method="POST" action="{{ route('ppbj.paket.tidak-dipakai', $alokasi['id']) }}" class="mt-3 space-y-2"
+                          data-konfirmasi="MAK {{ $alokasi['mak'] }} akan ditandai tidak dipakai dan tidak dibuatkan paket. Lanjutkan?">
+                        @csrf
+                        <textarea name="catatan_alokasi" rows="2" required placeholder="Alasan, mis. anggaran sudah dipakai di MAK 525112"
+                                  class="w-full rounded-lg border border-gray-200 px-3 py-2 text-[13px] outline-none focus:border-tosca-700">{{ old('catatan_alokasi') }}</textarea>
+                        <button class="h-9 w-full rounded-lg bg-gray-700 text-[13px] font-semibold text-white hover:bg-gray-800">Tandai Tidak Dipakai</button>
+                    </form>
+                @endif
+            </section>
+        @endif
     </aside>
 </div>
 

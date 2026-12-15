@@ -9,6 +9,7 @@ use Illuminate\Validation\Rule;
 
 class RoleController extends Controller
 {
+    /** Tambah role baru beserta deskripsi dan hak aksesnya. */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -40,6 +41,7 @@ class RoleController extends Controller
             ->with('success', 'Role berhasil ditambahkan.');
     }
 
+    /** Ubah nama, deskripsi, atau hak akses role; role bawaan sistem dilindungi dari penggantian nama. */
     public function update(Request $request, int $id)
     {
         $role = Role::findOrFail($id);
@@ -83,6 +85,7 @@ class RoleController extends Controller
             ->with('success', 'Role berhasil diperbarui.');
     }
 
+    /** Hapus role yang tidak dipakai pengguna mana pun; role Super Admin tidak dapat dihapus. */
     public function destroy(int $id)
     {
         $role = Role::findOrFail($id);

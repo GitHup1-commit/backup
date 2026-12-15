@@ -7,5 +7,5 @@
 @section('header_halaman')<!-- Header halaman dirender oleh komponen notifikasi-panel -->@endsection
 
 @section('konten')
-<x-notifikasi-panel :notifications="$notifikasi" :tab-counts="$jumlahTab" :active-tab="$tabAktif" route-prefix="penerimaan.notifikasi" />
+<x-notifikasi-panel :notifications="$notifikasi" :tab-counts="$jumlahTab" :active-tab="$tabAktif" route-prefix="penerimaan.notifikasi" :tab-list="$daftarTab" />
 @endsection

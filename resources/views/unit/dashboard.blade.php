@@ -33,7 +33,7 @@
 <div class="xl:pr-4">
 
 <!-- ===================== GRID KARTU RINGKASAN (4 kolom, masing-masing berisi angka besar + label) ===================== -->
-<section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+<section class="grid grid-cols-1 gap-4 {{ \App\Support\Tata::gridKartu(count($ringkasan)) }}">
     @foreach ($ringkasan as $kartu)
         <x-kartu-statistik :jumlah="$kartu['jumlah']" :label="$kartu['label']" :status="$kartu['status'] ?? null" :url="$kartu['url'] ?? null" />
     @endforeach
@@ -100,12 +100,12 @@
 
     <!-- Tabel daftar pengajuan (dibungkus agar bisa di-scroll horizontal di layar sempit) -->
     <div class="overflow-x-auto">
-        <table class="w-full min-w-[900px] table-fixed text-left">
+        <table class="tabel-simpatik w-full min-w-[900px] table-fixed text-left">
             <!-- Lebar kolom tetap agar sejajar dengan mockup -->
             <colgroup>
                 <col class="w-[280px]">
                 <col>
-                <col class="w-[117px]">
+                <col class="w-[160px]">
                 <col class="w-[188px]">
                 <col class="w-[98px]">
             </colgroup>
@@ -125,7 +125,7 @@
                 {{-- ====== MULAI LOOP ====== --}}
                 <!-- MULAI LOOP: Baris data pengajuan dari database (satu iterasi = satu baris tabel) -->
                 @foreach ($pengajuan as $baris)
-                    @php [$labelPil, $kelasPil] = $pilStatus[$baris['status']] ?? [strtoupper($baris['status']), 'bg-gray-100 text-gray-500']; @endphp
+                    @php [$labelPil, $kelasPil] = \App\Support\LabelStatus::baris('pengajuan', $baris['id']) ?? $pilStatus[$baris['status']] ?? [strtoupper($baris['status']), 'bg-gray-100 text-gray-500']; @endphp
                     <tr class="h-[69px] border-b border-gray-100">
 
                         <!-- Kolom 1: ikon dokumen, nomor surat (tebal), dan tanggal surat (kecil, abu-abu) -->
@@ -146,7 +146,7 @@
 
                         <!-- Kolom 3: pil status; warna dan teks ditentukan oleh peta pilStatus di atas -->
                         <td>
-                            <span class="inline-flex h-[25px] w-[104px] items-center justify-center rounded-md text-[12px] font-bold {{ $kelasPil }}">{{ $labelPil }}</span>
+                            <span class="inline-flex h-[25px] min-w-[104px] whitespace-nowrap px-2.5 items-center justify-center rounded-md text-[12px] font-bold {{ $kelasPil }}">{{ $labelPil }}</span>
                         </td>
 
                         <!-- Kolom 4: tanggal pengajuan -->

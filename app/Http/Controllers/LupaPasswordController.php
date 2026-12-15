@@ -14,11 +14,13 @@ use Illuminate\Validation\ValidationException;
  */
 class LupaPasswordController extends Controller
 {
+    /** Halaman formulir lupa kata sandi. */
     public function form()
     {
         return view('auth.lupa-password');
     }
 
+    /** Kirim tautan reset kata sandi ke email bila terdaftar; pesan sama untuk email tidak terdaftar agar tidak membocorkan akun. */
     public function kirim(Request $request)
     {
         $data = $request->validate(['email' => ['required', 'email']], [
@@ -46,11 +48,13 @@ class LupaPasswordController extends Controller
         return $kembali;
     }
 
+    /** Halaman formulir kata sandi baru dari tautan reset di email. */
     public function formReset(Request $request, string $token)
     {
         return view('auth.reset-password', ['token' => $token, 'email' => (string) $request->query('email', '')]);
     }
 
+    /** Validasi token reset lalu simpan kata sandi baru. */
     public function simpan(Request $request)
     {
         $data = $request->validate([

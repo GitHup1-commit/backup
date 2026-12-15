@@ -47,7 +47,7 @@
 
 {{-- Tombol "Detail" setiap baris menuju Metode Pengadaan (ppbj.pengadaan.show) --}}
 <x-ppbj.dashboard :ringkasan="$ringkasan" judul-tabel="Daftar Paket Pengadaan" :kolom="$kolom" :baris="$baris"
-                  :pil-status="$pilStatus" :pil-jenis="$pilJenis" :total="$total" :paginasi="$paginasi" label-total="Paket" :filter="$filter" :opsi-filter="$opsiFilter ?? null"
+                  :pil-status="$pilStatus" jenis-pil="paket" :pil-jenis="$pilJenis" :total="$total" :paginasi="$paginasi" label-total="Paket" :filter="$filter" :opsi-filter="$opsiFilter ?? null"
                   :url-halaman="route('ppbj.dashboard')" rute-detail="ppbj.pengadaan.show" />
 
 @endsection

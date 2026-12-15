@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Schema;
  */
 return new class extends Migration
 {
+    /** Jalankan migrasi: tambah nomor pengadaan bruto netto. */
     public function up(): void
     {
         Schema::table('pengadaan', function (Blueprint $table) {
@@ -18,6 +19,7 @@ return new class extends Migration
         });
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "tambah nomor pengadaan bruto netto". */
     public function down(): void
     {
         Schema::table('pengadaan', fn (Blueprint $t) => $t->dropColumn('Nomor_pengadaan'));

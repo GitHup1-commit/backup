@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** Jalankan migrasi: create reminder table. */
     public function up(): void
     {
         Schema::create('reminder', function (Blueprint $table) {
@@ -25,6 +26,7 @@ return new class extends Migration
         });
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "create reminder table". */
     public function down(): void
     {
         Schema::dropIfExists('reminder');

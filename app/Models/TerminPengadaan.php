@@ -28,6 +28,7 @@ class TerminPengadaan extends Model
         'Nominal_termin' => 'decimal:2',
     ];
 
+    /** Relasi BelongsTo: paket pengadaan (satu Pengadaan). */
     public function pengadaan(): BelongsTo
     {
         return $this->belongsTo(

@@ -24,6 +24,7 @@ class PembayaranController extends Controller
 
     private const FILTER_STATUS = ['diproses', 'selesai', 'tinjauan'];
 
+    /** Daftar persetujuan pembayaran untuk Wadir 2/PPK dengan kartu ringkasan dan filter. */
     public function index(Request $request)
     {
         $semua = DataPembayaran::semua($this->prefixRute);

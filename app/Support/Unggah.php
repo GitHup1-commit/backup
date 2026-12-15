@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
  */
 class Unggah
 {
+    /** Simpan berkas unggahan ke folder dengan nama aman; mengembalikan path berkas. */
     public static function simpan(UploadedFile $berkas, string $folder, string $disk = 'public'): string
     {
         $nama = self::namaAman($berkas->getClientOriginalName(), $berkas->extension());
@@ -31,6 +32,7 @@ class Unggah
         return array_values(array_map(fn (UploadedFile $b) => self::simpan($b, $folder, $disk), array_filter($berkas)));
     }
 
+    /** Bersihkan nama berkas dari karakter berbahaya dan pastikan ekstensinya ada. */
     public static function namaAman(?string $nama, ?string $ekstensiCadangan = null): string
     {
         $nama = str_replace(['/', '\\', "\0"], '-', (string) $nama);

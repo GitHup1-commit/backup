@@ -23,6 +23,7 @@ class MetodePengadaan
         'jasa konsultansi' => [100_000_000, 'Seleksi'],
     ];
 
+    /** Saran metode pengadaan dari nilai dan jenis pengadaan (batas pengadaan langsung per jenis). */
     public static function tentukan(float|int|null $nilai, ?string $jenis): string
     {
         [$batas, $atas] = self::ATURAN[strtolower(trim((string) $jenis))] ?? self::ATURAN['barang'];
@@ -33,12 +34,13 @@ class MetodePengadaan
     /**
      * Routing reviu paket berdasarkan nilai pengadaan (desain "Routing Pengadaan"):
      *   < Rp50.000.000                 -> Pengadaan Langsung (tanpa reviu, langsung ke tahap kontrak)
-     *   Rp50.000.000 - Rp200.000.000    -> Direviu PP (kedua batas termasuk)
+     *   Rp50.000.000 - Rp200.000.000    -> Direviu PP, lalu dikonfirmasi PPK (kedua batas termasuk)
      *   > Rp200.000.000                -> Direviu PPK
      */
     public const BATAS_LANGSUNG = 50_000_000;
     public const BATAS_PP = 200_000_000;
 
+    /** Jalur reviu dari nilai paket: < Rp50 juta Langsung, Rp50-200 juta PP (lalu PPK), > Rp200 juta PPK. */
     public static function routing(float|int|null $nilai): string
     {
         $nilai = (float) $nilai;
@@ -50,11 +52,13 @@ class MetodePengadaan
         };
     }
 
+    /** Teks jalur reviu untuk ditampilkan (mis. "Direviu PP → PPK"). */
     public static function labelRouting(string $routing): string
     {
-        return ['Langsung' => 'Pengadaan Langsung', 'PP' => 'Direviu PP', 'PPK' => 'Direviu PPK'][$routing] ?? $routing;
+        return ['Langsung' => 'Pengadaan Langsung', 'PP' => 'Direviu PP → PPK', 'PPK' => 'Direviu PPK'][$routing] ?? $routing;
     }
 
+    /** Keterangan aturan metode otomatis untuk jenis pengadaan tertentu. */
     public static function keterangan(?string $jenis): string
     {
         [$batas, $atas] = self::ATURAN[strtolower(trim((string) $jenis))] ?? self::ATURAN['barang'];

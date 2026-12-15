@@ -86,6 +86,7 @@ class DataDokumen
             ->all();
     }
 
+    /** Status dokumen untuk tampilan User Unit (terverifikasi, menunggu, atau perlu perbaikan) berdasarkan status permohonan dan paket. */
     private static function status(DokumenFile $d, ?string $statusSurat): string
     {
         $statusPaket = $d->pengadaan?->Status_pengadaan;

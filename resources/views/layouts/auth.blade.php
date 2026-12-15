@@ -11,18 +11,21 @@
 <body class="min-h-screen bg-white font-sans text-slate-800 antialiased">
 
 @php
-    /*
-     * Data langkah timeline "Status Pengadaan Terkini".
-     * state: 'completed' = selesai (titik hijau + ikon centang),
-     *        'active'    = sedang berjalan (titik oranye + kartu disorot),
-     *        'pending'   = belum dimulai (titik abu-abu)
-     */
-    $langkahTimeline = [
-        ['judul' => 'Pengajuan Usulan Barang/Jasa',         'waktu' => '14 Okt 2024 - 09:30 WIB', 'state' => 'completed'],
-        ['judul' => 'Review & Verifikasi Anggaran',         'waktu' => '15 Okt 2024 - 14:15 WIB', 'state' => 'completed'],
-        ['judul' => 'Persetujuan Pejabat Pembuat Komitmen', 'waktu' => '16 Okt 2024 - 10:00 WIB', 'state' => 'active'],
-        ['judul' => 'Proses Pemilihan Penyedia',            'waktu' => 'Estimasi: 18 Okt 2024',   'state' => 'pending'],
-    ];
+    // 5 pengadaan terakhir (bukan draf) beserta posisi prosesnya saat ini; nilai anggaran tidak ditampilkan karena halaman ini publik
+    try {
+        $pengadaanTerakhir = \App\Models\PengajuanSurat::with('pengadaan')
+            ->where('Status_surat', '<>', \App\Support\Alur::DRAFT)
+            ->orderByDesc('Id_pengajuan')->limit(5)->get()
+            ->map(fn ($p) => [
+                'judul' => $p->Judul_surat,
+                'no_surat' => $p->No_surat,
+                'unit' => $p->Asal_surat,
+                'tanggal' => \App\Support\Format::tanggal($p->Tanggal_surat, 'd M Y'),
+                'pil' => \App\Support\LabelStatus::pengajuan($p, 'unit'),
+            ]);
+    } catch (\Throwable $e) {
+        $pengadaanTerakhir = collect();
+    }
 @endphp
 
 <!-- Wrapper utama: layout terbagi dua (split-screen). Di layar kecil, panel kiri disembunyikan -->
@@ -53,59 +56,38 @@
             </p>
         </div>
 
-        <!-- Widget kaca: "Status Pengadaan Terkini" -->
+        <!-- Widget kaca: 5 pengadaan terakhir dan posisi prosesnya -->
         <section class="rounded-[20px] border border-white/10 bg-white/[0.06] p-6">
-
-            <!-- Header widget: titik hijau + judul + kode permohonan, dipisahkan garis tipis di bawahnya -->
             <div class="mb-4 flex items-center justify-between border-b border-white/10 pb-4">
                 <div class="flex items-center gap-2.5">
-                    <span class="h-2.5 w-2.5 rounded-full bg-accent"></span>
-                    <h2 class="text-[15px] font-semibold">Status Pengadaan Terkini</h2>
+                    <span class="h-2.5 w-2.5 animate-pulse rounded-full bg-accent"></span>
+                    <h2 class="text-[15px] font-semibold">Pengadaan Terbaru</h2>
                 </div>
-                <span class="rounded-md bg-[#24646e] px-2 py-1 text-[11px] font-semibold tracking-wide text-[#d1f2ed]">PR-2024-089</span>
+                <span class="rounded-md bg-[#24646e] px-2 py-1 text-[11px] font-semibold tracking-wide text-[#d1f2ed]">LIVE</span>
             </div>
 
-            <!-- Daftar langkah: tiap langkah berupa kartu terpisah, dirender lewat perulangan -->
-            <ol class="space-y-2">
-                @foreach ($langkahTimeline as $langkah)
-                    @php
-                        $selesai = $langkah['state'] === 'completed';
-                        $aktif   = $langkah['state'] === 'active';
-                    @endphp
-
-                    <!-- Kartu langkah; langkah aktif memakai latar lebih terang dan border tipis -->
-                    <li class="flex items-center gap-3 rounded-[10px] border px-3.5 py-3
-                        {{ $aktif ? 'border-white/25 bg-white/[0.18]' : 'border-transparent bg-white/10' }}">
-
-                        <!-- Titik penanda: hijau (selesai), oranye (aktif), abu-abu (menunggu) -->
-                        <span class="h-2 w-2 shrink-0 rounded-full
-                            {{ $selesai ? 'bg-accent' : ($aktif ? 'bg-amber-500' : 'bg-[#58828d]') }}"></span>
-
-                        <!-- Judul langkah dan keterangan waktu -->
-                        <div class="min-w-0 flex-1">
-                            <p class="text-[13px] font-semibold leading-snug">{{ $langkah['judul'] }}</p>
-                            <p class="text-[12px] leading-snug text-white/65">{{ $langkah['waktu'] }}</p>
-                        </div>
-
-                        <!-- Ikon di sisi kanan: centang untuk langkah selesai, jam untuk lainnya -->
-                        @if ($selesai)
-                            <svg class="h-[18px] w-[18px] shrink-0 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                        @else
-                            <svg class="h-[18px] w-[18px] shrink-0 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                        @endif
-                    </li>
-                @endforeach
-            </ol>
+            @if ($pengadaanTerakhir->isEmpty())
+                <p class="rounded-[10px] bg-white/10 px-4 py-6 text-center text-[13px] text-white/70">Belum ada pengadaan yang diajukan.</p>
+            @else
+                <ol class="space-y-2">
+                    @foreach ($pengadaanTerakhir as $item)
+                        <li class="flex items-center gap-3 rounded-[10px] bg-white/10 px-3.5 py-2.5">
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-[13px] font-semibold leading-snug" title="{{ $item['judul'] }}">{{ $item['judul'] }}</p>
+                                <p class="truncate text-[11.5px] leading-snug text-white/60">{{ $item['no_surat'] }} · {{ $item['tanggal'] }}</p>
+                            </div>
+                            <span class="shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-[10.5px] font-bold {{ $item['pil'][1] }}">{{ $item['pil'][0] }}</span>
+                        </li>
+                    @endforeach
+                </ol>
+            @endif
+            <p class="mt-4 text-[12px] leading-snug text-white/55">Posisi proses diperbarui otomatis setiap ada perubahan status.</p>
         </section>
 
         <!-- Footer panel kiri: hak cipta dan versi aplikasi -->
         <footer class="flex items-center justify-between text-[13px] text-white/50">
-            <span>&copy; 2024 Universitas Procurement System</span>
-            <span>v2.4.0-Beta</span>
+            <span>&copy; {{ now()->year }} {{ config('simpatik.instansi') }}</span>
+            <span>SIMPATIK-PBJ v{{ config('simpatik.versi') }}</span>
         </footer>
     </aside>
 

@@ -22,13 +22,27 @@ class AuthController extends Controller
             'password' => $credentials['password'],
         ];
 
+        // Batasi percobaan login: maksimal 5 kali gagal per menit untuk kombinasi email + alamat IP
+        $kunciBatas = 'login:' . \Illuminate\Support\Str::lower($credentials['email']) . '|' . $request->ip();
+        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($kunciBatas, 5)) {
+            $detik = \Illuminate\Support\Facades\RateLimiter::availableIn($kunciBatas);
+
+            return back()
+                ->withErrors(['email' => "Terlalu banyak percobaan masuk. Coba lagi dalam {$detik} detik."])
+                ->onlyInput('email');
+        }
+
         if (!Auth::attempt($loginData, $request->boolean('remember'))) {
+            \Illuminate\Support\Facades\RateLimiter::hit($kunciBatas, 60);
+
             return back()
                 ->withErrors([
                     'email' => 'Email atau password yang Anda masukkan salah.',
                 ])
                 ->onlyInput('email');
         }
+
+        \Illuminate\Support\Facades\RateLimiter::clear($kunciBatas);
 
         $user = Auth::user();
 

@@ -17,6 +17,7 @@ use Illuminate\Validation\ValidationException;
  */
 class PengadaanController extends Controller
 {
+    /** Detail paket yang direviu PP (parameter, lampiran, catatan, dan tombol aksi bila giliran PP). */
     public function show(int $id)
     {
         $pengadaan = DataPengadaan::cari($id, 'pp');
@@ -59,7 +60,7 @@ class PengadaanController extends Controller
             : back()->with('success', 'Catatan review berhasil disimpan.');
     }
 
-    /** Konfirmasi review PP (peninjau akhir untuk nilai Rp50-200 juta): paket lanjut ke tahap kontrak */
+    /** Konfirmasi review PP (nilai Rp50-200 juta): paket diteruskan ke PPK untuk konfirmasi review akhir */
     public function konfirmasi(int $id)
     {
         $p = DB::transaction(function () use ($id) {
@@ -73,22 +74,36 @@ class PengadaanController extends Controller
                 'Status_approval' => 'Disetujui',
             ]);
 
-            // Routing Rp50-200 juta: PP adalah peninjau akhir, paket lanjut ke tahap kontrak
-            $p->update(['Status_pengadaan' => Alur::P_KONTRAK, 'Diperbarui_pada' => now()]);
-            Alur::log('Review', 'Review PP Disetujui', "Paket {$p->kode()} disetujui PP dan siap kontrak/SPK.", $p->Id_pengajuan, $p->Id_pengadaan);
+            // Routing Rp50-200 juta: setelah PP, dokumen tetap dikonfirmasi PPK (PPK dapat mengembalikan ke PPBJ)
+            $idPpk = $p->penugasanPPK?->Id_user_ppk ?: $p->Id_PPK_assigned;
+            if (! $idPpk) {
+                throw ValidationException::withMessages(['catatan' => 'PPK penyetuju akhir paket ini belum ditetapkan. Minta PPBJ atau Admin menetapkannya terlebih dahulu.']);
+            }
+            if (! $p->penugasanPPK) {
+                \App\Models\PenugasanPPK::create(['Id_pengadaan' => $p->Id_pengadaan, 'Id_user_ppk' => $idPpk]);
+            }
 
-            Alur::notifikasi($p->Id_user_ppbj ?: Alur::penggunaRole('PPBJ')->pluck('Id_user'), 'Paket Siap Kontrak/SPK', "Paket {$p->kode()} telah disetujui PP. Unggah kontrak/SPK setelah pelaksanaan selesai.", [
+            $p->update(['Status_pengadaan' => Alur::P_REVIEW_PPK, 'Diperbarui_pada' => now()]);
+            Alur::log('Review', 'Review PP Disetujui', "Paket {$p->kode()} disetujui PP dan diteruskan ke PPK.", $p->Id_pengajuan, $p->Id_pengadaan);
+
+            Alur::notifikasi($idPpk, 'Paket Perlu Konfirmasi Review', "Paket {$p->kode()} telah direviu PP dan menunggu konfirmasi review Anda.", [
                 'pengadaan' => $p->Id_pengadaan,
                 'pengajuan' => $p->Id_pengajuan,
-                'tautan' => route('ppbj.kontrak.show', $p->Id_pengadaan),
+                'tautan' => route('ppk.pengadaan.show', $p->Id_pengadaan),
+            ]);
+            Alur::notifikasi($p->Id_user_ppbj ?: Alur::penggunaRole('PPBJ')->pluck('Id_user'), 'Review PP Selesai', "Paket {$p->kode()} telah disetujui PP dan diteruskan ke PPK untuk konfirmasi.", [
+                'pengadaan' => $p->Id_pengadaan,
+                'pengajuan' => $p->Id_pengajuan,
+                'tautan' => route('ppbj.pengadaan.show', $p->Id_pengadaan),
             ]);
 
             return $p;
         });
 
-        return redirect()->route('pp.dashboard')->with('success', "Review paket {$p->kode()} disetujui dan diteruskan ke tahap kontrak.");
+        return redirect()->route('pp.dashboard')->with('success', "Review paket {$p->kode()} disetujui dan diteruskan ke PPK untuk konfirmasi.");
     }
 
+    /** Kunci paket dan pastikan paket berstatus Review PP serta ditugaskan ke PP yang login; selain itu ditolak. */
     private function paketGiliranSaya(int $id): Pengadaan
     {
         $p = Alur::kunciPaket($id);

@@ -28,6 +28,7 @@ class PembayaranController extends Controller
 {
     use PaginasiDaftar;
 
+    /** Daftar paket pada tahap pembayaran PPBJ (dokumen bayar, persetujuan, perintah bayar). */
     public function index(Request $request)
     {
         $semua = DataPpbj::pembayaran();
@@ -44,6 +45,7 @@ class PembayaranController extends Controller
         ] + $daftar);
     }
 
+    /** Detail pembayaran satu paket untuk PPBJ (dokumen per termin dan status persetujuan). */
     public function show(int $id)
     {
         $pembayaran = DataPpbj::detailPembayaran($id);

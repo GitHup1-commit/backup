@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 
 class RoleSeeder extends Seeder
 {
+    /** Isi tabel role beserta deskripsi dan hak akses bawaan. */
     public function run(): void
     {
         $roles = [

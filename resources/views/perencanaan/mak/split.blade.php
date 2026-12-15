@@ -23,7 +23,7 @@
 @endphp
 
 <form id="form-split" method="POST" action="{{ route('perencanaan.split-mak.store', $split['id']) }}" class="space-y-6"
-      data-konfirmasi="Simpan pilihan MAK untuk permohonan {{ $split['kode_induk'] }}?">
+      data-konfirmasi="Pilihan MAK untuk permohonan {{ $split['kode_induk'] }} akan disimpan. Anda masih dapat mengubahnya sebelum menekan Tetapkan MAK.">
     @csrf
     <input type="hidden" name="permohonan_id" value="{{ $split['id'] }}">
 

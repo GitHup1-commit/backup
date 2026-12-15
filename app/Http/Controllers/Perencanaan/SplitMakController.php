@@ -24,6 +24,7 @@ class SplitMakController extends Controller
     /** Menyimpan pilihan MAK permohonan (tanpa nominal) */
     
 
+/** Simpan pembagian (split) MAK untuk permohonan: pilih satu atau beberapa MAK tanpa nominal. */
 public function store(Request $request, int $id)
 {
     // Split MAK hanya memilih MAK (tanpa nominal); batas anggaran = nilai permohonan User Unit

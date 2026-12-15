@@ -13,18 +13,19 @@
 
 @php
     $kolom = [
-        ['label' => 'No Surat / Unit', 'tipe' => 'surat', 'kunci' => 'no_surat', 'lebar' => 'w-[230px]'],
-        ['label' => 'Mata Anggaran (MAK)', 'tipe' => 'teks', 'kunci' => 'mak'],
-        ['label' => 'Nilai Permohonan', 'tipe' => 'teks', 'kunci' => 'nilai_alokasi', 'lebar' => 'w-[150px]'],
-        ['label' => 'Paket MAK Ini', 'tipe' => 'teks', 'kunci' => 'nilai_paket', 'lebar' => 'w-[140px]'],
-        ['label' => 'Sisa Permohonan', 'tipe' => 'teks', 'kunci' => 'nilai_sisa', 'lebar' => 'w-[140px]'],
-        ['label' => 'Paket', 'tipe' => 'teks', 'kunci' => 'jumlah_paket', 'lebar' => 'w-[80px]'],
-        ['label' => 'Status', 'tipe' => 'status', 'kunci' => 'status', 'lebar' => 'w-[120px]'],
+        ['label' => 'No Surat / Unit', 'tipe' => 'surat', 'kunci' => 'no_surat', 'lebar' => 'w-[225px]'],
+        ['label' => 'MAK', 'tipe' => 'teks', 'kunci' => 'mak'],
+        ['label' => 'Nilai Permohonan', 'tipe' => 'teks', 'kunci' => 'nilai_alokasi', 'lebar' => 'w-[140px]'],
+        ['label' => 'Nilai Paket', 'tipe' => 'teks', 'kunci' => 'nilai_paket', 'lebar' => 'w-[130px]'],
+        ['label' => 'Sisa', 'tipe' => 'teks', 'kunci' => 'nilai_sisa', 'lebar' => 'w-[130px]'],
+        ['label' => 'Paket', 'tipe' => 'teks', 'kunci' => 'jumlah_paket', 'lebar' => 'w-[70px]'],
+        ['label' => 'Status', 'tipe' => 'status', 'kunci' => 'status', 'lebar' => 'w-[132px]'],
     ];
 
     $pilStatus = [
         'belum' => ['BELUM', 'bg-[#fef3c7] text-[#f0a30a]'],
         'sudah' => ['BERPAKET', 'bg-[#d9f5e5] text-[#1fa35c]'],
+        'tidak' => ['TIDAK DIPAKAI', 'bg-gray-100 text-gray-500'],
     ];
 @endphp
 

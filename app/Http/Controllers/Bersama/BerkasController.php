@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class BerkasController extends Controller
 {
+    /** Unduh berkas dokumen (setelah pemeriksaan hak akses). */
     public function unduh(int $id)
     {
         $dokumen = $this->dokumen($id);
@@ -21,6 +22,7 @@ class BerkasController extends Controller
         return Storage::disk('public')->download($dokumen->File_path, basename($dokumen->File_path));
     }
 
+    /** Tampilkan berkas dokumen langsung di browser (setelah pemeriksaan hak akses). */
     public function lihat(int $id)
     {
         $dokumen = $this->dokumen($id);
@@ -39,6 +41,7 @@ class BerkasController extends Controller
         return Storage::disk('public')->response($penerimaan->Tanda_tangan);
     }
 
+    /** Ambil dokumen dan pastikan pengguna yang login berhak membukanya (pemilik permohonan atau role terkait); selain itu 403. */
     private function dokumen(int $id): DokumenFile
     {
         $dokumen = DokumenFile::with(['pengajuan', 'pengadaan.pengajuan'])->findOrFail($id);

@@ -8,8 +8,8 @@
 
 {{--
     Tahap 4 (Memo Wadir 2 dan PPK) dan tahap 5 (PPBJ) Alur Perjalanan Pengadaan - hanya-baca, tanpa tombol aksi.
-      $tampilKeputusan = false (tahap 4): kolom kanan = Identitas Pengaju + Form Alokasi Anggaran (MAK)
-      $tampilKeputusan = true  (tahap 5): ditambah kartu "Keputusan Persetujuan" berisi memo persetujuan Wadir 2 dan PPK
+      $tampilKeputusan = false (tahap 5 sebelum paket dibentuk): kolom kanan = Identitas Pengaju + Form Alokasi Anggaran (MAK)
+      $tampilKeputusan = true  (tahap 4 Memo Wadir 2 dan PPK): ditambah kartu "Keputusan Persetujuan" berisi memo Wadir 2 dan PPK
     Variabel dari Ppk\TrackingController@tahap: $permohonan (lihat App\Support\Wadir2\DataMak), $memo[], $tampilKeputusan
     Dipakai juga oleh role PPBJ (Detail Permohonan, tombol "Lihat Permohonan"): kirim $layoutRole = 'ppbj' agar layout/sidebar PPBJ yang dipakai.
 --}}

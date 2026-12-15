@@ -35,16 +35,19 @@ class RiwayatApproval extends Model
         'Versi_pengadaan' => 'integer',
     ];
 
+    /** Relasi BelongsTo: pejabat yang memberi keputusan (satu User). */
     public function approver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'Id_user_approver', 'Id_user');
     }
 
+    /** Relasi BelongsTo: permohonan asal (satu PengajuanSurat). */
     public function pengajuan(): BelongsTo
     {
         return $this->belongsTo(PengajuanSurat::class, 'Id_pengajuan', 'Id_pengajuan');
     }
 
+    /** Relasi BelongsTo: paket pengadaan (satu Pengadaan). */
     public function pengadaan(): BelongsTo
     {
         return $this->belongsTo(Pengadaan::class, 'Id_pengadaan', 'Id_pengadaan');

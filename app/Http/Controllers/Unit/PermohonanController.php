@@ -25,69 +25,13 @@ class PermohonanController extends Controller
      * sehingga URL dapat dibagikan dan nanti mudah dialihkan ke query Eloquent.
      */
     
+/**
+ * Menu "Permohonan" kini langsung membuka formulir Buat Permohonan; daftar permohonan ada di Dashboard.
+ * Alamat lama /unit/permohonan diarahkan ke Dashboard (filter & pencarian tetap terbawa).
+ */
 public function index(Request $request)
 {
-    $status = in_array($request->query('status'), self::FILTER_STATUS, true)
-        ? $request->query('status')
-        : 'semua';
-
-    $kataKunci = trim((string) $request->query('q', ''));
-
-    $idUser = auth()->user()->Id_user;
-
-    // Pemetaan status tampilan ke status database.
-    $pemetaanStatus = [
-        'draft' => [Alur::DRAFT],
-        'menunggu' => [Alur::MENUNGGU, Alur::REVISI],
-        'diproses' => [Alur::DISETUJUI_AWAL, Alur::MENUNGGU_MEMO, Alur::DIPROSES_PPBJ],
-        'selesai' => [Alur::SELESAI],
-    ];
-
-    // Query dasar hanya untuk permohonan milik pengguna login.
-    $queryDasar = PengajuanSurat::query()
-        ->where('Id_user_pemohon', $idUser);
-
-    // Menghitung jumlah data setiap tab.
-    $jumlahTab = [
-        'semua' => (clone $queryDasar)->count(),
-        'draft' => (clone $queryDasar)->whereIn('Status_surat', $pemetaanStatus['draft'])->count(),
-        'menunggu' => (clone $queryDasar)->whereIn('Status_surat', $pemetaanStatus['menunggu'])->count(),
-        'diproses' => (clone $queryDasar)->whereIn('Status_surat', $pemetaanStatus['diproses'])->count(),
-        'selesai' => (clone $queryDasar)->whereIn('Status_surat', $pemetaanStatus['selesai'])->count(),
-    ];
-
-    $query = clone $queryDasar;
-
-    // Filter status.
-    if ($status !== 'semua') {
-        if (isset($pemetaanStatus[$status])) {
-            $query->whereIn('Status_surat', $pemetaanStatus[$status]);
-        } else {
-            $query->whereRaw('1 = 0');
-        }
-    }
-
-    // Pencarian nomor surat dan judul pengadaan.
-    if ($kataKunci !== '') {
-        $query->where(function ($subQuery) use ($kataKunci) {
-            $subQuery
-                ->where('No_surat', 'ILIKE', "%{$kataKunci}%")
-                ->orWhere('Judul_surat', 'ILIKE', "%{$kataKunci}%");
-        });
-    }
-
-    // Mengambil data terbaru dengan paginasi.
-    $permohonan = $query
-        ->orderByDesc('Id_pengajuan')
-        ->paginate(self::PER_HALAMAN)
-        ->withQueryString();
-
-    return view('unit.permohonan.index', [
-        'permohonan' => $permohonan,
-        'jumlahTab' => $jumlahTab,
-        'statusAktif' => $status,
-        'kataKunci' => $kataKunci,
-    ]);
+    return redirect()->route('unit.dashboard', $request->query());
 }
 
 
@@ -99,6 +43,7 @@ public function index(Request $request)
 
     /** Formulir Revisi Pengajuan: formulir terisi data lama + kotak Permintaan Perbaikan */
    
+/** Formulir revisi permohonan milik pengguna (hanya status Draf, Revisi, atau Ditolak). */
 public function revisi(int $id)
 {
     // Pemilik dapat mengedit Draft, Revisi, atau Ditolak.
@@ -167,6 +112,7 @@ $approvalTerakhir = DB::table('riwayat_approval')
 
     /** Detail Permohonan berdasarkan id */
     
+/** Detail permohonan milik pengguna: data surat, lampiran, kartu persetujuan, dan posisi proses. */
 public function show(int $id)
 {
     // 1. Ambil pengajuan milik pengguna yang sedang login.
@@ -509,7 +455,7 @@ public function store(Request $request)
         Alur::log('Pengajuan', 'Simpan Draf', "Draf permohonan {$pengajuanBaru->No_surat} disimpan.", $pengajuanBaru->Id_pengajuan);
 
         return redirect()
-            ->route('unit.permohonan.index')
+            ->route('unit.dashboard')
             ->with('success', 'Draf permohonan berhasil disimpan.');
     }
 
@@ -523,6 +469,7 @@ public function store(Request $request)
     
 
 
+/** Simpan revisi permohonan; bila dikirim ulang, versi naik dan persetujuan awal dimulai lagi. */
 public function update(Request $request, int $id)
 {
     // Ambil pengajuan milik pengguna yang login.
@@ -651,7 +598,7 @@ $pengajuan->save();
     }
 
     return redirect()
-        ->route('unit.permohonan.index')
+        ->route('unit.dashboard')
         ->with(
             'success',
             $request->aksi === 'draf'
@@ -669,6 +616,7 @@ $pengajuan->save();
         return $user?->unit?->Nama_unit ?: ($user?->Asal_unit ?: '-');
     }
 
+    /** Ubah teks rupiah dari formulir menjadi angka; kosong atau nol menjadi null. */
     private function nominal(?string $nilai): ?string
     {
         $angka = Format::angka($nilai);

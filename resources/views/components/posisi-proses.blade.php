@@ -6,7 +6,7 @@
 
 @if ($posisi)
     @php
-        $jalur = ['Langsung' => 'Pengadaan Langsung (tanpa reviu)', 'PP' => 'Direviu PP (Rp50–200 juta)', 'PPK' => 'Direviu PPK (> Rp200 juta)'][$routing] ?? null;
+        $jalur = ['Langsung' => 'Pengadaan Langsung (tanpa reviu)', 'PP' => 'Direviu PP → PPK (Rp50–200 juta)', 'PPK' => 'Direviu PPK (> Rp200 juta)'][$routing] ?? null;
     @endphp
     <div {{ $attributes->merge(['class' => 'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#cdeee9] bg-[#f3fbfa] px-4 py-3']) }} role="status">
         <span class="text-[12px] font-semibold uppercase tracking-wide text-gray-500">Posisi proses saat ini</span>

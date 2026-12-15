@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
+    /** Jalankan migrasi: add financial and termin fields to simpatik pbj tables. */
     public function up(): void
     {
         // 1. Tambahkan nominal pengadaan pada pengajuan surat
@@ -52,6 +53,7 @@ return new class extends Migration
         ');
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "add financial and termin fields to simpatik pbj tables". */
     public function down(): void
     {
         DB::statement('

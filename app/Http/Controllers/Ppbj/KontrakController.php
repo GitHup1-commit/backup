@@ -24,6 +24,7 @@ class KontrakController extends Controller
 {
     use PaginasiDaftar;
 
+    /** Daftar paket pada tahap Kontrak & SPK (menunggu kontrak, pengiriman, selesai). */
     public function index(Request $request)
     {
         $semua = DataPpbj::kontrak();
@@ -38,6 +39,7 @@ class KontrakController extends Controller
         ] + $daftar);
     }
 
+    /** Detail kontrak/SPK satu paket (hanya-baca). */
     public function show(int $id)
     {
         $kontrak = DataPpbj::detailKontrak($id);
@@ -51,6 +53,7 @@ class KontrakController extends Controller
         ]);
     }
 
+    /** Formulir unggah atau ubah kontrak/SPK; hanya sebelum barang diterima. */
     public function edit(int $id)
     {
         $kontrak = DataPpbj::detailKontrak($id);
@@ -59,16 +62,17 @@ class KontrakController extends Controller
         return view('ppbj.kontrak.edit', ['kontrak' => $kontrak, 'form' => DataPpbj::formKontrak(Pengadaan::findOrFail($id))]);
     }
 
+    /** Simpan kontrak/SPK dan jadwal termin; validasi nilai <= pagu dan jumlah termin = nilai kontrak, lalu paket masuk tahap pengiriman. */
     public function update(Request $request, int $id)
     {
         $pengadaan = Pengadaan::with('dokumen')->findOrFail($id);
-        $adaDokumen = $pengadaan->dokumen->whereIn('Kategori_dokumen', ['Surat Kontrak', 'SPK', 'Surat Pesanan', 'Kwitansi'])->isNotEmpty();
+        $adaDokumen = $pengadaan->dokumen->whereIn('Kategori_dokumen', \App\Models\Referensi::semuaNilai('Jenis Dokumen Kontrak'))->isNotEmpty();
 
         $data = $request->validate([
             'dokumen_resmi' => [$adaDokumen ? 'nullable' : 'required', 'array', 'max:10'],
             'dokumen_resmi.*' => ['file', 'mimes:pdf,xlsx,jpg,jpeg', 'max:10240'],
             'nomor_dokumen' => ['required', 'string', 'max:255'],
-            'jenis_dokumen' => ['required', Rule::in(['Surat Kontrak', 'SPK', 'Surat Pesanan', 'Kwitansi'])],
+            'jenis_dokumen' => ['required', Rule::in(\App\Models\Referensi::opsi('Jenis Dokumen Kontrak'))],
             'tanggal_terbit' => ['required', 'date'],
             'target_pengiriman' => ['required', 'date', 'after_or_equal:tanggal_terbit'],
             'tanggal_pengingat' => ['required', 'date', 'before_or_equal:target_pengiriman'],

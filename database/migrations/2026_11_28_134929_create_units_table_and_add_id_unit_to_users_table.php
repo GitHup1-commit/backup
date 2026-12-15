@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** Jalankan migrasi: create units table and add id unit to users table. */
     public function up(): void
     {
         // 1. Membuat tabel master Unit.
@@ -27,6 +28,7 @@ return new class extends Migration
         });
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "create units table and add id unit to users table". */
     public function down(): void
     {
         // Menghapus relasi dan kolom Id_unit dari users.

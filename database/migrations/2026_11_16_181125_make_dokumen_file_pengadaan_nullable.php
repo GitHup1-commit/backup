@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
+    /** Jalankan migrasi: make dokumen file pengadaan nullable. */
     public function up(): void
     {
         Schema::table('dokumen_file', function (Blueprint $table) {
@@ -17,6 +18,7 @@ return new class extends Migration
         });
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "make dokumen file pengadaan nullable". */
     public function down(): void
     {
         if (DB::table('dokumen_file')

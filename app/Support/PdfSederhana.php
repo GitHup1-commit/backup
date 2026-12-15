@@ -51,6 +51,7 @@ class PdfSederhana
         return $pdf . "trailer\n<< /Size " . (count($objek) + 1) . " /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF";
     }
 
+    /** Ubah teks UTF-8 ke Windows-1252 agar dapat ditulis di PDF sederhana; karakter yang tidak didukung diganti "?". */
     private static function latin(string $teks): string
     {
         $hasil = @iconv('UTF-8', 'Windows-1252//TRANSLIT', $teks);

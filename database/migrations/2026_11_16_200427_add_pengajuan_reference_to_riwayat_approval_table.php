@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /** Jalankan migrasi: add pengajuan reference to riwayat approval table. */
     public function up(): void
     {
         Schema::table('riwayat_approval', function (Blueprint $table) {
@@ -24,6 +25,7 @@ return new class extends Migration
         });
     }
 
+    /** Batalkan migrasi: kembalikan perubahan "add pengajuan reference to riwayat approval table". */
     public function down(): void
     {
         Schema::table('riwayat_approval', function (Blueprint $table) {

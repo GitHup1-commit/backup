@@ -13,6 +13,7 @@ use Illuminate\Database\Seeder;
  */
 class RoleTestUserSeeder extends Seeder
 {
+    /** Buat atau perbarui akun pengujian untuk setiap role (password dari seeder ini). */
     public function run(): void
     {
         $akunPengujian = [
@@ -28,6 +29,8 @@ class RoleTestUserSeeder extends Seeder
             ['Pengujian Perlengkapan', 'uji.perlengkapan@example.test', 'Perlengkapan', 'Perlengkapan_Uji2026!', 'Unit Perlengkapan'],
             ['Pengujian Keuangan', 'uji.keuangan@example.test', 'Keuangan', 'Keuangan_Uji2026!', 'Biro Umum dan Keuangan'],
             ['Pengujian Super Admin', 'uji.admin@example.test', 'Super Admin', 'Admin_Uji2026!', null],
+            // Akun nyata untuk uji coba notifikasi email (role User Unit; role dapat diubah Admin di Manajemen Pengguna)
+            ['Mahfudh', 'mahfudhalrafif7@gmail.com', 'User Unit', 'Mahfudh_Uji2026!', 'Jurusan Teknik Informatika dan Komputer'],
         ];
 
         foreach ($akunPengujian as $i => [$nama, $email, $role, $password, $unit]) {

@@ -23,7 +23,17 @@ class AlokasiMak extends Model
         'Id_MAK',
         'Urutan_alokasi',
         'Nominal_alokasi',
+        'Status_alokasi',
+        'Catatan_alokasi',
     ];
+
+    public const TIDAK_DIPAKAI = 'Tidak Dipakai';
+
+    /** True bila MAK ini ditandai PPBJ tidak dipakai (tidak dibuatkan paket). */
+    public function tidakDipakai(): bool
+    {
+        return $this->Status_alokasi === self::TIDAK_DIPAKAI;
+    }
 
     protected $casts = [
         'Urutan_alokasi' => 'integer',

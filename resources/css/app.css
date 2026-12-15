@@ -24,9 +24,8 @@
 
 /* Latar halaman role User Unit V.2: gradien putih ke biru-tosca sangat muda */
 .latar-unit {
-    background:
-        radial-gradient(900px 420px at 100% 0%, #ddf7f8 0%, rgba(221, 247, 248, 0) 70%),
-        linear-gradient(160deg, #ffffff 0%, #f3f9fd 45%, #eef9fb 100%);
+    /* Desain Figma "User - Dashboard": gradasi putih ke tosca sangat muda */
+    background: linear-gradient(138.6deg, #fcfeff 0%, #eaf8fc 100%);
 }
 
 /* Gradien sidebar V.2: tosca gelap dengan sedikit lebih terang di bagian bawah */
@@ -34,3 +33,50 @@
     background: linear-gradient(180deg, #06525d 0%, #074a5a 35%, #074252 80%, #064151 100%);
 }
 
+
+
+/* =====================================================================
+   Tabel SIMPATIK (desain Figma): kepala tabel tosca gelap dengan ujung melengkung,
+   baris berselang warna (putih / tosca sangat muda) agar mudah dibaca.
+   Pakai: <table class="tabel-simpatik ...">
+   ===================================================================== */
+table.tabel-simpatik {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+table.tabel-simpatik > thead {
+    background-color: transparent !important;
+}
+table.tabel-simpatik > thead > tr > th {
+    background-color: #064f5e;
+    color: #f9fafb;
+}
+table.tabel-simpatik > thead > tr > th:first-child {
+    border-top-left-radius: 10px;
+    border-bottom-left-radius: 10px;
+}
+table.tabel-simpatik > thead > tr > th:last-child {
+    border-top-right-radius: 10px;
+    border-bottom-right-radius: 10px;
+}
+table.tabel-simpatik > tbody > tr > td {
+    border-bottom: 1px solid #eef2f4;
+    transition: background-color 0.15s ease;
+}
+table.tabel-simpatik > tbody > tr:nth-child(even) > td {
+    background-color: #f1f9fa;
+}
+table.tabel-simpatik > tbody > tr:hover > td {
+    background-color: #e3f3f5;
+}
+table.tabel-simpatik > tbody > tr:last-child > td {
+    border-bottom: 0;
+}
+
+/* Komponen putih (kartu, form, panel tabel) diberi garis tepi abu dan bayangan agar tegas terpisah dari latar (desain Figma) */
+.latar-unit .bg-white.border-gray-100,
+.latar-unit .bg-white.border-gray-200.rounded-xl,
+.latar-unit .bg-white.border-gray-200.rounded-2xl {
+    border-color: #c5d2da;
+    box-shadow: 0 4px 14px -4px rgba(8, 62, 76, 0.14), 0 1px 3px rgba(8, 62, 76, 0.08);
+}

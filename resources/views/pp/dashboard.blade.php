@@ -35,7 +35,7 @@
 <div class="xl:pr-4">
 
 <!-- ===================== GRID KARTU RINGKASAN (4 kolom: Dokumen Ditugaskan, Menunggu TTD, Perlu Direvisi, Selesai Tinjauan) ===================== -->
-<section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+<section class="grid grid-cols-1 gap-4 {{ \App\Support\Tata::gridKartu(count($ringkasan)) }}">
     @foreach ($ringkasan as $kartu)
         <x-kartu-statistik :jumlah="$kartu['jumlah']" :label="$kartu['label']" :status="$kartu['status'] ?? null" :url="$kartu['url'] ?? null" />
     @endforeach
@@ -92,14 +92,14 @@
 
     <!-- Tabel daftar permohonan (dibungkus agar bisa di-scroll horizontal di layar sempit) -->
     <div class="overflow-x-auto">
-        <table class="w-full min-w-[960px] table-fixed text-left">
+        <table class="tabel-simpatik w-full min-w-[960px] table-fixed text-left">
             <!-- Lebar kolom tetap agar sejajar dengan mockup -->
             <colgroup>
                 <col class="w-[281px]">
                 <col class="w-[163px]">
                 <col>
                 <col class="w-[159px]">
-                <col class="w-[127px]">
+                <col class="w-[160px]">
                 <col class="w-[95px]">
             </colgroup>
 
@@ -120,7 +120,7 @@
                 @foreach ($permohonan as $baris)
                     @php
                         [$labelJenis, $kelasJenis] = $pilJenis[$baris['jenis']] ?? [strtoupper($baris['jenis']), 'bg-gray-100 text-gray-500'];
-                        [$labelStatus, $kelasStatus] = $pilStatus[$baris['status']] ?? [strtoupper($baris['status']), 'bg-gray-100 text-gray-500'];
+                        [$labelStatus, $kelasStatus] = \App\Support\LabelStatus::baris('paket', $baris['id']) ?? $pilStatus[$baris['status']] ?? [strtoupper($baris['status']), 'bg-gray-100 text-gray-500'];
                     @endphp
                     <tr class="h-[69px] border-b border-gray-100">
 
@@ -150,7 +150,7 @@
 
                         <!-- Kolom 5: pil status; warna dan teks ditentukan oleh peta pilStatus -->
                         <td>
-                            <span class="inline-flex h-[25px] w-[104px] items-center justify-center rounded-lg text-[12px] font-bold {{ $kelasStatus }}">{{ $labelStatus }}</span>
+                            <span class="inline-flex h-[25px] min-w-[100px] whitespace-nowrap px-2.5 items-center justify-center rounded-lg text-[12px] font-bold {{ $kelasStatus }}">{{ $labelStatus }}</span>
                         
                             @if (! empty($baris['posisi']))
                                 <p class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-tosca-900"><span class="h-1.5 w-1.5 rounded-full bg-tosca-600"></span>{{ $baris['posisi'] }}</p>

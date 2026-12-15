@@ -27,6 +27,7 @@ class MakController extends Controller
     /** Status yang boleh dipakai pada filter tabel Daftar Permohonan */
     private const FILTER_STATUS = ['tinjau', 'menunggu', 'diteruskan'];
 
+    /** Daftar Permohonan MAK untuk Wadir 2/PPK: permohonan yang perlu memo, menunggu pihak lain, atau sudah diteruskan. */
     public function index(Request $request)
     {
         $semua = DataMak::daftar($this->prefixRute);

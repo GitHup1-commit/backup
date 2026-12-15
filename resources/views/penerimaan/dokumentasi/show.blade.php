@@ -40,7 +40,7 @@
 @endphp
 
 <!-- Banner sukses hijau di bagian paling atas (hanya status "selesai") -->
-@if ($tercatat)
+@if ($tercatat && ! ($bacaSaja ?? false))
     <div class="flex items-center gap-3 rounded-lg border border-[#bfe6d0] bg-[#e8f7ef] px-4 py-[13px] text-[13px] text-[#15965b]" role="status">
         <svg class="h-[17px] w-[17px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $ikonCentang }}" /></svg>
         <!-- Nomor dan waktu pencatatan penerimaan -->
@@ -57,7 +57,7 @@
     Pada status "selesai" tidak ada form sama sekali: halaman hanya menampilkan data tersimpan.
 --}}
 @unless ($selesai)
-<form id="form-penerimaan" method="POST" action="{{ route('penerimaan.dokumentasi.store', $penerimaan['id']) }}" enctype="multipart/form-data">
+<form id="form-penerimaan" data-konfirmasi="Penerimaan barang untuk kontrak {{ $penerimaan['nomor_spk'] ?? '' }} akan dicatat dan PPBJ diberi tahu untuk menyiapkan dokumen pembayaran. Pastikan tanggal dan foto barang sudah benar." method="POST" action="{{ route('penerimaan.dokumentasi.store', $penerimaan['id']) }}" enctype="multipart/form-data">
     @csrf
     <input type="hidden" name="penerimaan_id" value="{{ $penerimaan['id'] }}">
 @endunless

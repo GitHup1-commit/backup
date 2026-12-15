@@ -10,10 +10,28 @@
     Tahap 6 (Review PP/PPK) Alur Perjalanan Pengadaan - hanya-baca, memakai komponen Detail Pengadaan yang sama dengan Modul PP/PPK.
       $state = 'aktif'   : review belum selesai -> kartu Parameter (kiri) dan Lampiran Pendukung PBJ (kanan) saja
       $state = 'selesai' : review sudah selesai -> Parameter + Lampiran (kiri), Lembar Rekomendasi & Aksi + Tanda Tangan Pengesahan PP (kanan)
-    Variabel dari Ppk\TrackingController@tahap: $pengadaan (lihat App\Support\Pp\DataPengadaan), $tanda_tangan, $state
+    Variabel dari Ppk\TrackingController@tahap: $pengadaan (lihat App\Support\Pp\DataPengadaan), $tanda_tangan, $state,
+      $jalur, $tanpa_reviu, $peninjau (kartu PP/PPK sesuai jalur nilai paket - lihat App\Support\Ppk\DataTahap::review)
 --}}
 
-@if ($state === 'aktif')
+<!-- Jalur reviu & kartu peninjau sesuai nilai paket: Langsung (tanpa reviu) / PP lalu PPK / PPK -->
+<section class="mb-6 rounded-2xl border border-gray-100 bg-white px-6 pb-5 pt-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-[17px] font-bold leading-6">Jalur Reviu</h2>
+        <span class="rounded-md bg-[#e3f3f5] px-2.5 py-1 text-[12px] font-semibold text-tosca-800">{{ $jalur }}</span>
+    </div>
+    @if ($tanpa_reviu)
+        <p class="mt-3 text-[13px] leading-5 text-gray-600">Nilai paket di bawah Rp50 juta: tidak direviu PP maupun PPK. Setelah dikirim PPBJ, paket langsung masuk tahap Kontrak/SPK.</p>
+    @else
+        <div class="mt-4 grid grid-cols-1 gap-4 {{ count($peninjau) > 1 ? 'md:grid-cols-2' : '' }}">
+            @foreach ($peninjau as $k)
+                <x-unit.kartu-persetujuan :judul="$k['judul']" :subjudul="$k['subjudul']" :status="$k['status']" :penanggung-jawab="$k['penanggung_jawab']" :waktu="$k['waktu']" />
+            @endforeach
+        </div>
+    @endif
+</section>
+
+@if ($state === 'aktif' || $tanpa_reviu)
     <!-- ===================== TAHAP SEDANG BERJALAN: PARAMETER (kiri) + LAMPIRAN (kanan) ===================== -->
     <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
         <x-pp.parameter-pengadaan :pengadaan="$pengadaan" />
@@ -39,15 +57,15 @@
                 <div class="rounded-lg border border-gray-200 bg-[#f3f5f7] px-3 py-2.5 text-[13px] leading-[19px] text-gray-500">{{ $pengadaan['catatan'] }}</div>
             </section>
 
-            <!-- Kartu Tanda Tangan Pengesahan PP: berkas pengesahan yang diunggah PP + keterangan -->
+            <!-- Kartu Dokumen Pengesahan Reviu: dokumen pengadaan yang disahkan + keterangan pengesahan PPK -->
             <section class="rounded-2xl border border-gray-100 bg-white px-6 pb-6 pt-5 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
                 <div class="flex items-start gap-2.5 border-b border-gray-200 pb-[12px]">
                     <svg class="mt-1 h-[18px] w-[18px] shrink-0 text-brand-800" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zM19.5 14v4.75A2.25 2.25 0 0117.25 21h-11A2.25 2.25 0 014 18.75v-11A2.25 2.25 0 016.25 5.5H11" />
                     </svg>
                     <div>
-                        <h2 class="text-[16px] font-bold leading-5">Tanda Tangan Pengesahan PP</h2>
-                        <p class="text-[11px] leading-4 text-gray-500">Lakukan pengisian untuk pengesahan keputusan akhir PP</p>
+                        <h2 class="text-[16px] font-bold leading-5">Dokumen Pengesahan Reviu</h2>
+                        <p class="text-[11px] leading-4 text-gray-500">Dokumen pengadaan yang direviu dan disahkan PPK</p>
                     </div>
                 </div>
 

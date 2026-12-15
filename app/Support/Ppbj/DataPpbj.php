@@ -20,6 +20,7 @@ use Illuminate\Support\Collection;
  */
 class DataPpbj
 {
+    /** Query dasar paket PPBJ (tanpa paket dibatalkan) beserta relasi yang sering dipakai. */
     private static function dasar(): \Illuminate\Database\Eloquent\Builder
     {
         return Pengadaan::with(['pengajuan', 'penugasanPPK.petugas', 'penugasanPP.petugas'])
@@ -27,6 +28,7 @@ class DataPpbj
             ->orderByDesc('Id_pengadaan');
     }
 
+    /** Ubah satu paket menjadi baris tabel PPBJ (nomor surat, kode paket, nilai, status). */
     private static function baris(Pengadaan $p, string $status): array
     {
         return [
@@ -47,6 +49,7 @@ class DataPpbj
         ];
     }
 
+    /** Status ringkas paket di menu Pengadaan PPBJ. */
     public static function statusPengadaan(Pengadaan $p): string
     {
         return match ($p->Status_pengadaan) {
@@ -57,6 +60,7 @@ class DataPpbj
         };
     }
 
+    /** Status ringkas paket di menu Kontrak & SPK; null bila paket belum/tidak di tahap kontrak. */
     public static function statusKontrak(Pengadaan $p): ?string
     {
         return match ($p->Status_pengadaan) {
@@ -67,6 +71,7 @@ class DataPpbj
         };
     }
 
+    /** Status ringkas paket di menu Pembayaran PPBJ; null bila paket belum di tahap pembayaran. */
     public static function statusPembayaran(Pengadaan $p): ?string
     {
         return match ($p->Status_pengadaan) {
@@ -85,6 +90,7 @@ class DataPpbj
         return self::dasar()->get()->map(fn ($p) => self::baris($p, self::statusPengadaan($p)));
     }
 
+    /** Daftar paket untuk menu Kontrak & SPK. */
     public static function kontrak(): Collection
     {
         return self::dasar()->get()
@@ -93,6 +99,7 @@ class DataPpbj
             ->values();
     }
 
+    /** Daftar paket untuk menu Pembayaran PPBJ. */
     public static function pembayaran(): Collection
     {
         return self::dasar()->get()
@@ -116,6 +123,27 @@ class DataPpbj
     }
 
     /** Pencatatan Metode Pengadaan */
+    /** Nilai dropdown Penanggung Jawab: langsung | pp:{id} | ppk:{id} */
+    public static function penanggungTerpilih(Pengadaan $p): string
+    {
+        return match (\App\Support\MetodePengadaan::routing($p->Nominal_harga_akhir ?? $p->Nominal_anggaran)) {
+            'Langsung' => 'langsung',
+            'PP' => 'pp:' . ($p->penugasanPP?->Id_user_pp ?: \App\Http\Controllers\Ppbj\PengadaanController::pilihPpOtomatis()),
+            default => $p->penugasanPPK?->Id_user_ppk ? 'ppk:' . $p->penugasanPPK->Id_user_ppk : '',
+        };
+    }
+
+    /** Teks penanggung jawab paket sesuai jalur: Pengadaan Langsung, PP lalu PPK penanggung jawab akhir, atau PPK. */
+    public static function labelPenanggung(Pengadaan $p): string
+    {
+        return match (\App\Support\MetodePengadaan::routing($p->Nominal_harga_akhir ?? $p->Nominal_anggaran)) {
+            'Langsung' => 'Pengadaan Langsung (PPBJ)',
+            'PP' => 'PP — ' . ($p->penugasanPP?->petugas?->Nama_lengkap ?? 'ditunjuk otomatis') . ', penanggung jawab akhir PPK — ' . ($p->penugasanPPK?->petugas?->Nama_lengkap ?? 'belum dipilih'),
+            default => 'PPK — ' . ($p->penugasanPPK?->petugas?->Nama_lengkap ?? 'belum dipilih'),
+        };
+    }
+
+    /** Data halaman Metode Pengadaan satu paket: parameter, jalur reviu, opsi PP/PPK, penanggung jawab terpilih, dan dokumen. */
     public static function detailPengadaan(int $id): ?array
     {
         $p = Pengadaan::with(['pengajuan', 'mak', 'dokumen', 'penugasanPPK.petugas', 'penugasanPP.petugas'])->find($id);
@@ -163,6 +191,9 @@ class DataPpbj
             'pp_nama' => $p->penugasanPP?->petugas?->Nama_lengkap ?? 'Tanpa PP',
             'opsi_ppk' => Alur::penggunaRole('PPK')->map(fn ($u) => ['value' => $u->Id_user, 'label' => $u->Nama_lengkap])->all(),
             'opsi_pp' => Alur::penggunaRole('PP')->map(fn ($u) => ['value' => $u->Id_user, 'label' => $u->Nama_lengkap])->all(),
+            // Penanggung jawab reviu: Pengadaan Langsung (PPBJ) / PP / PPK; nilai bawaan mengikuti routing nominal
+            'penanggung' => self::penanggungTerpilih($p),
+            'penanggung_label' => self::labelPenanggung($p),
             'dokumen_resmi' => $dokumen
                 ? ['judul' => 'Dokumen Resmi', 'keterangan' => Format::keteranganBerkas($dokumen), 'url' => route('berkas.unduh', $dokumen->Id_dokumen)]
                 : ['judul' => 'Belum ada dokumen', 'keterangan' => 'Dokumen belum diunggah', 'url' => '#'],
@@ -192,7 +223,7 @@ class DataPpbj
         return [
             'nomor_dokumen' => old('nomor_dokumen', $p->Nomor_kontrak ?? sprintf('KTR/PBJ/%s/%04d', now()->format('Y'), $p->Id_pengadaan)),
             'jenis_dokumen' => old('jenis_dokumen', $p->Jenis_dokumen_kontrak ?? 'Surat Kontrak'),
-            'opsi_jenis_dokumen' => ['Surat Kontrak', 'SPK', 'Surat Pesanan', 'Kwitansi'],
+            'opsi_jenis_dokumen' => \App\Models\Referensi::opsi('Jenis Dokumen Kontrak'),
             // Nilai kontrak = nilai paket (tidak diisi ulang); status kontrak diatur otomatis oleh sistem
             'nilai_paket' => Format::rupiah($nilai),
             // Nomor pengadaan: angka berurut otomatis dari sistem (tetap bila sudah pernah diberikan)
@@ -245,7 +276,7 @@ class DataPpbj
             ->all();
 
         $legal = collect($dokumenBayar)->where('kategori', 'Dokumen Legal Vendor')->values()->all();
-        $kontrakDok = $p->dokumen->whereIn('Kategori_dokumen', ['Surat Kontrak', 'SPK', 'Surat Pesanan', 'Kwitansi'])->map(fn ($d) => Format::berkas($d))->values()->all();
+        $kontrakDok = $p->dokumen->whereIn('Kategori_dokumen', \App\Models\Referensi::semuaNilai('Jenis Dokumen Kontrak'))->map(fn ($d) => Format::berkas($d))->values()->all();
 
         $revisi = $bayar?->Status_bayar === 'Revisi'
             ? RiwayatApproval::with('approver')->where('Id_pengadaan', $p->Id_pengadaan)
@@ -293,7 +324,7 @@ class DataPpbj
             'dokumen_unggah' => $dokumenBayar,
             'dokumen_paket' => array_merge($dokumenBayar, $kontrakDok),
             'dokumen_legal' => $legal,
-            'opsi_jenis_dokumen' => ['Invoice', 'Kuitansi', 'BAST', 'Surat Jalan', 'Dokumen Pendukung'],
+            'opsi_jenis_dokumen' => \App\Models\Referensi::opsi('Jenis Dokumen Pembayaran'),
             'penerbit' => $penerbit,
             'tujuan' => 'Keuangan' . ($keuangan ? ' — ' . $keuangan : ''),
             'total' => $total,

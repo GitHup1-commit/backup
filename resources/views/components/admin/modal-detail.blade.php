@@ -10,19 +10,34 @@
     - Tombol Tutup, X, Escape, atau klik di luar modal menutup modal.
 --}}
 
-@props(['objek', 'judul', 'fields', 'id' => 'modal-detail-admin'])
+@props(['objek', 'judul', 'fields', 'id' => 'modal-detail-admin', 'bacaSaja' => false])
+
+@php
+    // Isian lama setelah validasi gagal: modal dibuka kembali dengan nilai yang sudah diketik
+    $isianLama = old('_modal_admin') ? collect($fields)->filter(fn ($f) => ! empty($f['nama']) && ($f['tipe'] ?? '') !== 'berkas')
+        ->mapWithKeys(fn ($f) => [$f['kunci'] => old($f['nama'])])->all() : null;
+@endphp
 
 {{-- MODAL DETAIL --}}
 <div
     id="{{ $id }}"
     data-modal-detail-admin
     data-mode="baca"
-    data-readonly="{{ $objek === 'Approval' ? 'true' : 'false' }}"
+    data-readonly="{{ $bacaSaja ? 'true' : 'false' }}"
     data-judul-detail="Detail {{ $objek }}"
     data-judul-tambah="Tambah {{ $objek }}"
     data-label-simpan="Simpan {{ $objek }}"
-    data-konfirmasi-hapus="Apakah Anda yakin ingin menghapus {{ strtolower($objek) }} ini?"
+    data-konfirmasi-hapus="{{ match (true) {
+        str_contains(strtolower($objek), 'pengajuan') => 'Pengajuan ini beserta seluruh paket, alokasi MAK, termin, pembayaran, penerimaan, riwayat approval, dan berkas dokumennya akan dihapus permanen.',
+        str_contains(strtolower($objek), 'pengadaan') || str_contains(strtolower($objek), 'paket') => 'Paket ini beserta termin, pembayaran, penerimaan, reminder, riwayat approval, dan berkas dokumennya akan dihapus permanen.',
+        default => 'Data ' . strtolower($objek) . ' ini akan dihapus permanen dari database.',
+    } }}"
     data-pesan-hapus-tidak-aktif="Fitur hapus {{ strtolower($objek) }} belum diaktifkan."
+    @if ($isianLama !== null)
+    data-isian-lama="{{ json_encode($isianLama) }}"
+    data-aksi-lama="{{ old('_aksi_admin') }}"
+    data-metode-lama="{{ old('_method', 'POST') }}"
+    @endif
     class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/20"
     role="dialog"
     aria-modal="true"
@@ -34,9 +49,12 @@
         <form
             method="POST"
             action=""
+            enctype="multipart/form-data"
             class="w-full max-w-[735px] overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl"
         >
             @csrf
+            <input type="hidden" name="_modal_admin" value="1">
+            <input type="hidden" name="_aksi_admin" value="" data-aksi-admin>
             <input
                 type="hidden"
                 name="_method"
@@ -83,6 +101,18 @@
                 </button>
             </div>
 
+            {{-- PESAN VALIDASI (tampil di dalam modal saat dibuka kembali) --}}
+            @if ($isianLama !== null && $errors->any())
+                <div class="mx-6 mt-5 rounded-lg border border-[#f2b8b8] bg-[#fff5f5] px-4 py-3 text-[13px] text-[#b42318]">
+                    <p class="font-semibold">Data belum tersimpan:</p>
+                    <ul class="mt-1 list-disc pl-5">
+                        @foreach ($errors->all() as $pesan)
+                            <li>{{ $pesan }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
             {{-- ISI MODAL --}}
             <div class="grid grid-cols-1 gap-x-5 gap-y-4 px-6 py-6 sm:grid-cols-2">
 
@@ -94,13 +124,13 @@
                         $kelasIsian = 'mt-1.5 block w-full rounded-md border border-transparent bg-transparent px-1 py-0.5 text-[13px] font-bold text-gray-900 outline-none transition disabled:cursor-default disabled:appearance-none disabled:opacity-100 disabled:[-webkit-text-fill-color:#111827] enabled:border-gray-300 enabled:bg-white enabled:focus:border-tosca-600 enabled:focus:ring-2 enabled:focus:ring-tosca-600/20';
                     @endphp
 
-                    <div class="rounded-xl border border-gray-100 bg-[#fbfdff] px-4 py-[14px] shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                    <div @if (! empty($f['tetap'])) data-tetap-wrapper @endif class="rounded-xl border border-gray-100 bg-[#fbfdff] px-4 py-[14px] shadow-[0_1px_2px_rgba(15,23,42,0.03)] {{ ! empty($f['lebar']) ? 'sm:col-span-2' : '' }}">
 
                         <label
                             for="{{ $idIsian }}"
                             class="block text-[10px] font-semibold uppercase leading-3 text-gray-500"
                         >
-                            {{ $f['label'] }}
+                            {{ $f['label'] }}@if (! empty($f['wajib']))<span class="text-[#d93a3a]"> *</span>@endif
                         </label>
 
                         {{-- ISIAN TETAP --}}
@@ -147,6 +177,49 @@
                                 @endforeach
                             </select>
 
+                        {{-- AREA TEKS --}}
+                        @elseif (($f['tipe'] ?? '') === 'teksarea')
+
+                            <textarea
+                                id="{{ $idIsian }}"
+                                name="{{ $namaField }}"
+                                data-isi="{{ $f['kunci'] }}"
+                                data-edit
+                                disabled
+                                rows="3"
+                                class="{{ $kelasIsian }} resize-y font-medium"
+                            ></textarea>
+
+                        {{-- UNGGAH BERKAS --}}
+                        @elseif (($f['tipe'] ?? '') === 'berkas')
+
+                            <input
+                                type="file"
+                                id="{{ $idIsian }}"
+                                name="{{ $namaField }}"
+                                data-edit
+                                data-berkas
+                                disabled
+                                accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+                                class="{{ $kelasIsian }} font-medium file:mr-3 file:rounded-md file:border-0 file:bg-tosca-50 file:px-3 file:py-1 file:text-[12px] file:font-semibold file:text-tosca-900"
+                            >
+
+                        {{-- NOMINAL RUPIAH --}}
+                        @elseif (($f['tipe'] ?? '') === 'nominal')
+
+                            <input
+                                type="text"
+                                inputmode="numeric"
+                                data-rupiah
+                                id="{{ $idIsian }}"
+                                name="{{ $namaField }}"
+                                data-isi="{{ $f['kunci'] }}"
+                                data-edit
+                                disabled
+                                placeholder="0"
+                                class="{{ $kelasIsian }}"
+                            >
+
                         {{-- INPUT BIASA --}}
                         @else
 
@@ -160,6 +233,10 @@
                                 class="{{ $kelasIsian }}"
                             >
 
+                        @endif
+
+                        @if (! empty($f['petunjuk']))
+                            <p class="mt-1 text-[11px] leading-4 text-gray-500">{{ $f['petunjuk'] }}</p>
                         @endif
 
                     </div>
@@ -179,7 +256,7 @@
         Tutup
     </button>
 
-    @if ($objek !== 'Approval')
+    @if (! $bacaSaja)
 
         <button
             type="button"
@@ -256,6 +333,9 @@
                     // Mengisi data ke dalam modal.
                     const isi = (data) => {
 
+                        modal.querySelectorAll('[data-tetap-wrapper]').forEach((el) => { el.hidden = false; });
+                        modal.querySelectorAll('[data-berkas]').forEach((el) => { el.value = ''; });
+
                         modal.querySelectorAll('[data-isi]').forEach((el) => {
 
                             const nilai = data[el.dataset.isi] ?? '';
@@ -291,6 +371,7 @@
 
                             // Mengambil URL update dari tombol Detail.
                             form.action = tombol.dataset.updateUrl || '';
+                            form.dataset.konfirmasi = 'Perubahan data {{ strtolower($objek) }} akan disimpan langsung ke database dan tercatat di Audit Log.';
 
                             modal.dataset.deleteUrl = tombol.dataset.deleteUrl || '';
                             if (tombolHapus) {
@@ -315,13 +396,15 @@ document.querySelectorAll('[data-tambah-detail-admin]').forEach((tombol) => {
 
     tombol.addEventListener('click', () => {
 
-        // Kosongkan semua input.
-        modal.querySelectorAll('[data-isi]').forEach((el) => {
+        // Kosongkan semua input; isian yang hanya ditampilkan (mis. kode, versi) disembunyikan saat menambah.
+        modal.querySelectorAll('[data-isi], [data-berkas]').forEach((el) => {
             el.value = '';
         });
+        modal.querySelectorAll('[data-tetap-wrapper]').forEach((el) => { el.hidden = true; });
 
         // Atur form menjadi POST.
         form.action = tombol.dataset.storeUrl;
+        form.dataset.konfirmasi = 'Data {{ strtolower($objek) }} baru akan disimpan langsung ke database dan tercatat di Audit Log.';
         form.querySelector('[data-metode-detail-admin]').value = 'POST';
 
         // Atur judul modal.
@@ -415,6 +498,29 @@ if (tombolHapus) {
     });
 
 }
+
+                    // Simpan URL tujuan agar modal bisa dibuka kembali bila validasi gagal
+                    form.addEventListener('submit', () => {
+                        form.querySelector('[data-aksi-admin]').value = form.getAttribute('action') || '';
+                    }, true);
+
+                    // Validasi gagal: buka kembali modal beserta isian yang sudah diketik
+                    if (modal.dataset.isianLama && modal.dataset.aksiLama) {
+                        const metode = modal.dataset.metodeLama || 'POST';
+                        if (metode !== 'DELETE') {
+                            isi(JSON.parse(modal.dataset.isianLama));
+                            form.action = modal.dataset.aksiLama;
+                            form.querySelector('[data-metode-detail-admin]').value = metode;
+                            judulModal.textContent = metode === 'POST' ? modal.dataset.judulTambah : modal.dataset.judulDetail;
+                            if (metode === 'POST') {
+                                modal.querySelectorAll('[data-tetap-wrapper]').forEach((el) => { el.hidden = true; });
+                                if (tombolHapus) tombolHapus.hidden = true;
+                            }
+                            aturMode(true);
+                            if (tombolEdit && metode === 'POST') tombolEdit.textContent = modal.dataset.labelSimpan;
+                            buka();
+                        }
+                    }
 
                     // Tombol Escape.
                     document.addEventListener('keydown', (e) => {

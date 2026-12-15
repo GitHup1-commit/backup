@@ -28,7 +28,7 @@
 <div class="xl:pr-4">
 
 <!-- ===================== GRID KARTU RINGKASAN (4 kolom, masing-masing berisi angka besar + label) ===================== -->
-<section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+<section class="grid grid-cols-1 gap-4 {{ \App\Support\Tata::gridKartu(count($ringkasan)) }}">
     @foreach ($ringkasan as $kartu)
         <x-kartu-statistik :jumlah="$kartu['jumlah']" :label="$kartu['label']" :status="$kartu['status'] ?? null" :url="$kartu['url'] ?? null" />
     @endforeach
@@ -85,7 +85,7 @@
 
     <!-- Tabel daftar permohonan (dibungkus agar bisa di-scroll horizontal di layar sempit) -->
     <div class="overflow-x-auto">
-        <table class="w-full min-w-[1000px] table-fixed text-left">
+        <table class="tabel-simpatik w-full min-w-[1000px] table-fixed text-left">
             <!-- Lebar kolom tetap; kolom "Judul Pengadaan" mengambil sisa ruang -->
             <colgroup>
                 <col class="w-[262px]">

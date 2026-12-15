@@ -61,4 +61,23 @@ class AutentikasiTest extends TestCase
         $this->post(route('login.store'), ['email' => $user->Email_user, 'password' => 'SandiBaru_2026!'])->assertRedirect();
         $this->assertAuthenticated();
     }
+
+    public function test_login_dibatasi_lima_kali_gagal_per_menit(): void
+    {
+        $this->seed(\Database\Seeders\DatabaseSeeder::class);
+        for ($i = 0; $i < 5; $i++) {
+            $this->post(route('login.store'), ['email' => 'uji.ppbj@example.test', 'password' => 'salah-' . $i])
+                ->assertSessionHasErrors('email');
+        }
+        $this->post(route('login.store'), ['email' => 'uji.ppbj@example.test', 'password' => 'salah-lagi'])->assertSessionHasErrors('email');
+        $this->assertStringContainsString('Terlalu banyak percobaan masuk', session()->get('errors')->getBag('default')->first('email'));
+        $this->assertGuest();
+    }
+
+    public function test_halaman_login_tanpa_data_contoh_lama(): void
+    {
+        $this->get(route('login'))->assertOk()
+            ->assertDontSee('PR-2024-089')->assertDontSee('v2.4.0-Beta')->assertDontSee('2024 Universitas')
+            ->assertSee('Pengadaan Terbaru')->assertSee('&copy; ' . now()->year, false);
+    }
 }

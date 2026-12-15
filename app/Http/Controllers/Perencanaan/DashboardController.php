@@ -16,6 +16,7 @@ class DashboardController extends Controller
     private const FILTER_STATUS = ['diproses', 'selesai', 'tinjauan'];
 
 
+    /** Dashboard Perencanaan: kartu ringkasan dan daftar permohonan yang menunggu atau sudah ditetapkan MAK-nya. */
     public function index(Request $request)
     {
         $semua = DataPerencanaan::daftar();
